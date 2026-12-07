@@ -1,0 +1,201 @@
+/**
+ * The data model of one trip (trips/<slug>/trip.ts). UI components only read this shape.
+ * Field rules (privacy, unconfirmed info, time zones) are in docs/content-and-data.md.
+ */
+
+/** Output of an image imported with `?photo` (vite-imagetools, `as=picture`). */
+export type Picture = {
+  sources: Record<string, string>;
+  img: { src: string; w: number; h: number };
+};
+
+export type Photo = {
+  image: Picture;
+  /** What the photo shows, for screen readers. */
+  alt: string;
+  /** Id of an entry in `Trip.credits`. */
+  credit: string;
+};
+
+export type Credit = {
+  id: string;
+  /** Work title as given at the source. */
+  title: string;
+  author: string;
+  license: string;
+  licenseUrl?: string;
+  /** Page of the original file. */
+  source: string;
+  /** Changes made to the original (required for CC BY). */
+  changes?: string;
+};
+
+/** ISO 4217 code. Display names live in src/lib/money.ts. */
+export type Currency = string;
+
+export type Money = { amount: number; currency: Currency };
+
+/** Set on anything not yet checked against a reliable source. Shows a "要確認" tag. */
+type Checkable = { unconfirmed?: boolean };
+
+/** [longitude, latitude] in WGS 84, as on OpenStreetMap. Five decimals (about 1 m) is plenty. */
+export type LngLat = [number, number];
+
+export type Place = Checkable & {
+  name: string;
+  /** Text passed to the map search. Prefer the official name plus the city. */
+  mapQuery?: string;
+  photo?: Photo;
+  /** Opening hours as plain text, e.g. "6:00〜17:30". */
+  hours?: string;
+  /** Admission. A string for things like "無料" or "ツアー代に含む". */
+  fee?: Money | string;
+  /** Planned time on site, in minutes. */
+  stay?: number;
+  /** Meters above sea level. */
+  altitude?: number;
+  description?: string;
+  /** What to see or do there, one short sentence each. Shown as a list under the description. */
+  highlights?: string[];
+  /** Official website (https). Only a site run by the place itself or its operator. */
+  website?: string;
+  /** Position on the map page. Without it the place is listed but not drawn. */
+  coords?: LngLat;
+};
+
+/** HH:MM, 24-hour, in the stop's own time zone. */
+export type ClockTime = `${number}:${number}`;
+
+export type Stop = Checkable & {
+  kind: "stop";
+  time?: ClockTime;
+  /** Only when it differs from the day's time zone (e.g. a transit airport). */
+  timeZone?: string;
+  title: string;
+  place?: Place;
+  note?: string;
+  /** Id of a `Flight` this stop belongs to. Links to the bookings view. */
+  flight?: string;
+  /** Id of a `Stay`. Links to the bookings view. */
+  stay?: string;
+  /**
+   * Map position for a stop with no place of its own (a station, a meeting point).
+   * Stops linked to a place, stay or flight take the position from there.
+   */
+  at?: LngLat;
+};
+
+export type TransportMode =
+  | "walk"
+  | "taxi"
+  | "car"
+  | "bus"
+  | "train"
+  | "flight"
+  | "cablecar"
+  | "boat";
+
+export type Move = Checkable & {
+  kind: "move";
+  mode: TransportMode;
+  /** Minutes. */
+  duration?: number;
+  /** What to look for, e.g. "ペルー鉄道 オリャンタイタンボ駅から". */
+  label?: string;
+  note?: string;
+};
+
+export type Entry = Stop | Move;
+
+export type Day = {
+  /** YYYY-MM-DD in the day's local time zone. */
+  date: string;
+  /** IANA name, e.g. "America/Lima". Times in this day are local to it. */
+  timeZone: string;
+  /** Where the night is spent or the main area, e.g. "クスコ". */
+  area: string;
+  altitude?: number;
+  summary?: string;
+  /** Id of a `MapArea` that frames this day. Without it the smallest area holding the day is used. */
+  mapArea?: string;
+  entries: Entry[];
+};
+
+export type FlightEnd = {
+  airport: string;
+  /** IATA code. */
+  code: string;
+  terminal?: string;
+  date: string;
+  time: ClockTime;
+  timeZone: string;
+};
+
+export type Flight = Checkable & {
+  id: string;
+  airline: string;
+  number: string;
+  from: FlightEnd;
+  to: FlightEnd;
+  note?: string;
+};
+
+export type Stay = Checkable & {
+  id: string;
+  name: string;
+  area: string;
+  mapQuery: string;
+  checkIn: { date: string; time?: ClockTime };
+  checkOut: { date: string; time?: ClockTime };
+  note?: string;
+  /** Approximate is fine for a sample; for a real trip use the booking's address. */
+  coords?: LngLat;
+};
+
+export type BudgetItem = Checkable & {
+  label: string;
+  cost: Money;
+  note?: string;
+};
+
+/** Yen per one unit of the currency. */
+export type Rate = { currency: Currency; yen: number };
+
+/** One tab on the map page, e.g. a city. `bounds` is [[west, south], [east, north]]. */
+export type MapArea = {
+  id: string;
+  name: string;
+  bounds: [LngLat, LngLat];
+};
+
+export type Note = {
+  title: string;
+  body: string;
+  href?: string;
+  linkLabel?: string;
+};
+
+export type Trip = {
+  title: string;
+  /** Countries or region, shown under the title. */
+  region: string;
+  /** Marks every screen as a sample with fictional data. */
+  sample?: boolean;
+  homeTimeZone: string;
+  cover: Photo;
+  days: Day[];
+  flights: Flight[];
+  stays: Stay[];
+  /** Airport positions by IATA code, so flight stops can be drawn on the map. */
+  airports?: Record<string, LngLat>;
+  /** A note that applies to every flight (e.g. where the times come from). Shown once above the tickets. */
+  flightsNote?: string;
+  /** Official airport websites by IATA code. Linked from the flight tickets in 予約. */
+  airportWebsites?: Record<string, string>;
+  /** Areas the map page can zoom to. The whole route is always the first tab. */
+  mapAreas?: MapArea[];
+  budget?: { asOf: string; rates: Rate[]; items: BudgetItem[] };
+  packing?: string[];
+  notes?: Note[];
+  credits: Credit[];
+};

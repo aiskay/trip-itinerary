@@ -1,0 +1,19 @@
+/*
+ * 栞紐の色: コチニール（アンデスの織物を染めてきた虫由来の赤）。
+ * 白地とのコントラスト 7.5:1。文字色としても使える。
+ * 旅ごとに変えてよいのはこの 3 つだけ（docs/design-system.md）。
+ */
+:root {
+  --trip-accent: #a3174b;
+  --trip-accent-wash: #f8e6ed;
+  --trip-on-accent: #ffffff;
+}
+
+/* ダークモード: 夜色の地（paper #111a2b）で 6.7:1、mist で 5.9:1。上の文字は地の夜色。 */
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --trip-accent: #f27a9b;
+    --trip-accent-wash: #3a1a29;
+    --trip-on-accent: #111a2b;
+  }
+}

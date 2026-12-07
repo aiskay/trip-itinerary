@@ -1,0 +1,42 @@
+{
+  "name": "shiori",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/trip.mjs dev",
+    "build": "node scripts/trip.mjs build",
+    "preview": "node scripts/trip.mjs preview",
+    "check-dist": "node scripts/check-dist.mjs",
+    "contrast": "node scripts/contrast.mjs",
+    "e2e": "node scripts/trip.mjs e2e"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.0",
+    "@fontsource/ibm-plex-sans-jp": "^5.3.1",
+    "lucide-react": "^1.88.0",
+    "maplibre-gl": "^6.21.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~7.0.2",
+    "vite": "catalog:",
+    "vite-imagetools": "^12.0.2",
+    "vite-plus": "catalog:"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.26.0",
+      "onFail": "download"
+    }
+  }
+}

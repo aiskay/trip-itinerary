@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": ["Read(./.env)", "Read(./.env.*)"],
+    "allow": [
+      "Bash(vp check)",
+      "Bash(vp check --fix)",
+      "Bash(vp lint)",
+      "Bash(vp fmt)",
+      "Bash(vp run dev *)",
+      "Bash(vp run build *)",
+      "Bash(vp run preview *)",
+      "Bash(vp run e2e *)",
+      "Bash(vp run check-dist *)",
+      "Bash(vp run contrast *)",
+      "Bash(playwright-cli *)"
+    ]
+  },
+  "enabledPlugins": {
+    "frontend-design@claude-plugins-official": true,
+    "code-simplifier@claude-plugins-official": true
+  }
+}

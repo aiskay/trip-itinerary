@@ -1,0 +1,67 @@
+/* MapLibre の部品を、しおりの見た目と 44px のタップ領域に合わせる。 */
+.maplibregl-map {
+  font-family: var(--font-sans);
+}
+
+.maplibregl-ctrl-top-right .maplibregl-ctrl {
+  margin: 12px 12px 0 0;
+}
+
+.maplibregl-ctrl-group {
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-float) !important;
+  overflow: hidden;
+}
+
+.maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+}
+
+.maplibregl-ctrl-attrib {
+  font-size: 12px;
+}
+
+.trip-popup .maplibregl-popup-content {
+  border-radius: var(--radius-lg);
+  padding: 12px 16px 4px;
+  box-shadow: var(--shadow-float);
+  font: inherit;
+  line-height: 1.6;
+}
+
+.trip-popup .maplibregl-popup-tip {
+  display: none;
+}
+
+/* 吹き出しと操作ボタンも、ページと同じ地と文字の色にする（ダークモードでは夜色）。 */
+.trip-popup .maplibregl-popup-content,
+.maplibregl-ctrl-group {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top-color: var(--color-rule);
+}
+
+.maplibregl-ctrl-group button:not(:disabled):hover {
+  background: var(--color-mist);
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  /* MapLibre のアイコンは黒い SVG なので、反転して明るくする。 */
+  .maplibregl-ctrl-group .maplibregl-ctrl-icon {
+    filter: invert(1) brightness(0.92);
+  }
+
+  .maplibregl-ctrl-attrib,
+  .maplibregl-ctrl-attrib.maplibregl-compact {
+    background: var(--color-mist);
+    color: var(--color-ink-2);
+  }
+
+  .maplibregl-ctrl-attrib a {
+    color: var(--color-ink-2);
+  }
+}

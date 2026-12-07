@@ -1,0 +1,5 @@
+/* Scan only src/ for class names: docs and skills mention classes that must not ship. */
+@import "tailwindcss" source("..");
+@import "./tokens.css";
+@import "./base.css";
+@import "./print.css";

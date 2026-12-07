@@ -1,0 +1,56 @@
+/* 印刷・PDF 保存用。全日程を順に並べ、操作 UI と地図は出さない。 */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 12mm;
+  }
+
+  html {
+    font-size: 10.5pt;
+    scroll-padding-top: 0;
+  }
+
+  [data-print="hide"] {
+    display: none !important;
+  }
+
+  [data-print="only"] {
+    display: block !important;
+  }
+
+  [data-print="day"] {
+    break-before: page;
+  }
+
+  [data-print="day"]:first-of-type {
+    break-before: auto;
+  }
+
+  /* 紙では写真を省き、文字の情報だけを残す */
+  figure,
+  picture {
+    display: none !important;
+  }
+
+  /* 表紙は写真の上の白文字をやめ、紙の上の墨文字にする */
+  .scrim::after {
+    display: none;
+  }
+
+  li,
+  [data-print="keep"] {
+    break-inside: avoid;
+  }
+
+  /* リンク先を紙でも追えるように URL を添える */
+  a[data-print-url]::after {
+    content: " " attr(data-print-url);
+    font-size: 8pt;
+    color: var(--color-ink-2);
+    overflow-wrap: anywhere;
+  }
+
+  .track::before {
+    animation: none;
+  }
+}

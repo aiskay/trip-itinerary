@@ -1,0 +1,278 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
+import { useMedia } from "../lib/media";
+import { formatDate, shortDate } from "../lib/time";
+import type { Day } from "../types/trip";
+
+type Props = {
+  days: Day[];
+  /** 1-based. */
+  selected: number;
+  /** 1-based, or undefined outside the trip. */
+  today?: number;
+  onSelect: (day: number) => void;
+};
+
+/**
+ * 日付の路線図。1 日が 1 つの駅で、旅全体が 1 本の線になる。
+ * スマートフォンとタブレットでは、線を段ごとに U ターンさせて折り返し、全日程を一度に見せる。
+ * 路線図が画面の外に出たら、上に細い帯（前日・翌日・今の日）を出す。PC では左列に縦に通す。
+ * WAI-ARIA Tabs: 矢印キーで移動し、フォーカスした日をそのまま表示する。
+ */
+export function DayTabs({ days, selected, today, onSelect }: Props) {
+  const wide = useMedia("(min-width: 1024px)");
+  const tablet = useMedia("(min-width: 768px)");
+  const listRef = useRef<HTMLDivElement>(null);
+  const away = useScrolledPast(listRef, !wide);
+
+  const move = (event: KeyboardEvent) => {
+    const keys: Record<string, number> = {
+      ArrowRight: selected + 1,
+      ArrowDown: selected + 1,
+      ArrowLeft: selected - 1,
+      ArrowUp: selected - 1,
+      Home: 1,
+      End: days.length,
+    };
+    const target = keys[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    const next = Math.min(Math.max(target, 1), days.length);
+    onSelect(next);
+    listRef.current?.querySelector<HTMLElement>(`#day-tab-${next}`)?.focus();
+  };
+
+  const tab = (day: Day, i: number) => (
+    <Station
+      key={day.date}
+      day={day}
+      n={i + 1}
+      selected={i + 1 === selected}
+      today={i + 1 === today}
+      edge={`${i === 0 ? "is-first" : ""} ${i === days.length - 1 ? "is-last" : ""}`}
+      onSelect={onSelect}
+    />
+  );
+
+  if (wide) {
+    return (
+      <div data-print="hide">
+        <div
+          ref={listRef}
+          role="tablist"
+          aria-label="日付"
+          onKeyDown={move}
+          className="flex flex-col"
+        >
+          {days.map(tab)}
+        </div>
+      </div>
+    );
+  }
+
+  // Boustrophedon: odd rows run right to left, so the line turns at the end of each row.
+  // The DOM order stays 1, 2, 3… for screen readers and the arrow keys.
+  const cols = tablet ? 8 : 5;
+  const rows: Day[][] = [];
+  for (let i = 0; i < days.length; i += cols) rows.push(days.slice(i, i + cols));
+
+  return (
+    <div data-print="hide" className="border-b border-rule">
+      <div
+        ref={listRef}
+        role="tablist"
+        aria-label="日付"
+        onKeyDown={move}
+        className="px-2 pt-2 pb-3 md:mx-auto md:max-w-measure md:px-0"
+      >
+        {rows.map((row, r) => (
+          <div
+            key={row[0].date}
+            role="presentation"
+            className={`route-row ${r % 2 === 1 ? "is-reversed" : ""}`}
+            style={{ "--cols": cols, "--count": row.length } as CSSProperties}
+          >
+            <span aria-hidden className="route-line" />
+            {r < rows.length - 1 && <span aria-hidden className="route-turn" />}
+            {row.map((day, c) => tab(day, r * cols + c))}
+          </div>
+        ))}
+      </div>
+      <DayBar
+        day={days[selected - 1]}
+        n={selected}
+        total={days.length}
+        visible={away}
+        onSelect={onSelect}
+        onShowAll={() => {
+          const list = listRef.current;
+          list?.scrollIntoView({
+            block: "start",
+            behavior: prefersReducedMotion() ? "auto" : "smooth",
+          });
+          list
+            ?.querySelector<HTMLElement>('[aria-selected="true"]')
+            ?.focus({ preventScroll: true });
+        }}
+      />
+    </div>
+  );
+}
+
+function Station({
+  day,
+  n,
+  selected,
+  today,
+  edge,
+  onSelect,
+}: {
+  day: Day;
+  n: number;
+  selected: boolean;
+  today: boolean;
+  edge: string;
+  onSelect: (day: number) => void;
+}) {
+  const { md, wd } = shortDate(day.date);
+  return (
+    <button
+      id={`day-tab-${n}`}
+      data-date={day.date}
+      type="button"
+      role="tab"
+      aria-selected={selected}
+      aria-controls="day-panel"
+      tabIndex={selected ? 0 : -1}
+      onClick={() => onSelect(n)}
+      className={`route-station line-v ${edge} group flex flex-col items-center pt-2 text-xs leading-[1.4] lg:w-full lg:flex-row lg:gap-4 lg:py-2 lg:text-left`}
+    >
+      <span
+        className={`num relative z-[1] grid size-[28px] shrink-0 place-items-center rounded-full text-sm font-bold ring-4 ring-paper lg:size-[32px] ${
+          selected
+            ? "bg-ink text-paper"
+            : today
+              ? "bg-accent text-on-accent"
+              : "border-[3px] border-accent bg-paper text-ink group-hover:bg-accent-wash"
+        }`}
+      >
+        {n}
+      </span>
+      <span className="mt-1 flex max-w-full flex-col items-center lg:mt-0 lg:min-w-0 lg:items-start">
+        {today ? (
+          <span className="font-bold text-accent">今日</span>
+        ) : (
+          <>
+            <span className="num whitespace-nowrap text-ink-2 lg:hidden">
+              {md} {wd}
+            </span>
+            <span className="num hidden text-sm text-ink-2 lg:inline">{formatDate(day.date)}</span>
+          </>
+        )}
+        <span
+          className={`max-w-full truncate px-1 font-bold lg:px-0 lg:text-base ${
+            selected ? "text-ink" : "text-ink-2"
+          }`}
+        >
+          {day.area}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** 路線図が見えなくなったときの帯。前日・翌日に移り、真ん中を押すと路線図に戻る。 */
+function DayBar({
+  day,
+  n,
+  total,
+  visible,
+  onSelect,
+  onShowAll,
+}: {
+  day: Day;
+  n: number;
+  total: number;
+  visible: boolean;
+  onSelect: (day: number) => void;
+  onShowAll: () => void;
+}) {
+  const { md, wd } = shortDate(day.date);
+  const step =
+    "grid size-tap shrink-0 place-items-center rounded-full text-accent disabled:text-ink-3";
+  return (
+    <div
+      inert={!visible}
+      className={`fixed inset-x-0 top-0 z-20 border-b border-rule bg-paper transition-transform duration-200 motion-reduce:transition-none ${
+        visible ? "translate-y-0" : "-translate-y-full"
+      }`}
+    >
+      <div className="mx-auto flex max-w-measure items-center gap-1 px-2 py-1">
+        <button
+          type="button"
+          aria-label="前の日"
+          disabled={n === 1}
+          onClick={() => onSelect(n - 1)}
+          className={step}
+        >
+          <ChevronLeft size={22} aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={onShowAll}
+          className="flex min-h-tap min-w-0 flex-1 items-center justify-center gap-2 rounded-full hover:bg-mist"
+        >
+          <span className="num grid size-[24px] shrink-0 place-items-center rounded-full bg-ink text-xs font-bold text-paper">
+            {n}
+          </span>
+          <span className="num text-sm whitespace-nowrap text-ink-2">
+            {md} {wd}
+          </span>
+          <span className="truncate font-bold">{day.area}</span>
+          <span className="num text-xs whitespace-nowrap text-ink-2">
+            {n}/{total}
+          </span>
+          <span className="sr-only">。日付の一覧を表示</span>
+        </button>
+        <button
+          type="button"
+          aria-label="次の日"
+          disabled={n === total}
+          onClick={() => onSelect(n + 1)}
+          className={step}
+        >
+          <ChevronRight size={22} aria-hidden />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** True once the element has scrolled up and out of the viewport. */
+function useScrolledPast(ref: RefObject<HTMLElement | null>, enabled: boolean) {
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!enabled || !el) {
+      setPast(false);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) =>
+      setPast(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0),
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, enabled]);
+  return past;
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
