@@ -39,6 +39,13 @@ vp dlx wrangler@latest deploy ./dist/<slug> --name <slug> --temporary --compatib
 - 出力された公開 URL と Claim の URL をユーザーに伝える。Claim の URL は機密で、60 分で失効することも伝える。
 - wrangler がサインイン済みなら `--temporary` を付けない。
 
+## 3b. 費用を全員で共有する場合（Workers）
+
+ユーザーが費用の共有をはっきり望み、Workers での公開を頼んだときだけ実行する。手順は docs/deploy-cloudflare-drop.md「費用を全員で共有する」。
+
+- `wrangler.jsonc` の `name` と `assets.directory` が旅に合っているか確かめる。
+- サインイン済みのアカウントが要る。サインインの操作はユーザーに頼む。
+
 ## 4. 記録する
 
 公開した日付、URL（ユーザーが記録を望む場合だけ）、更新の手順で分かったことを docs/deploy-cloudflare-drop.md の「更新（未検証）」に書き足す。

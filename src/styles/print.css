@@ -50,7 +50,14 @@
     overflow-wrap: anywhere;
   }
 
-  .track::before {
+  /* 紙は白地（切り欠きも地の色で塗っているので白になる）。チケットは罫で囲む */
+  :root {
+    --color-ground: #ffffff;
+  }
+  .ticket {
+    border: 1px solid var(--color-rule);
+  }
+  .stamp {
     animation: none;
   }
 }

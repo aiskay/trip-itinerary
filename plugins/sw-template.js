@@ -67,6 +67,8 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.hostname === MAP_HOST) return mapRequest(event, url);
   if (url.origin !== self.location.origin) return;
+  // The shared cost list (Worker + KV) must always come from the network; the page keeps its own copy.
+  if (url.pathname.includes("/api/")) return;
 
   if (request.mode === "navigate") {
     // The page itself: network first so edits show up, cached copy when offline.

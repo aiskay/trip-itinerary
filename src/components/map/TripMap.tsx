@@ -472,7 +472,7 @@ function bubble(trip: Trip, point: MapPoint) {
     link.href = `#plan/${visit.day}`;
     link.className = "flex min-h-tap items-center gap-2 border-t border-rule text-sm text-ink";
     const when = document.createElement("span");
-    when.className = "num shrink-0 font-bold text-accent";
+    when.className = "num shrink-0 font-bold";
     when.textContent = `${visit.day}日目 ${formatDate(trip.days[visit.day - 1].date)}`;
     const what = document.createElement("span");
     what.className = "min-w-0";

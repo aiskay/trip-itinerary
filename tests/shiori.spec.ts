@@ -146,6 +146,189 @@ test("timeline links open the matching booking", async ({ page }, info) => {
   await expect(page.locator("li[id^='booking-']:focus")).toBeVisible();
 });
 
+test("a flight that lands the next day is drawn again before the arrival", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "layout does not depend on width");
+  const dates = await tripDates(page);
+  // Find a day whose first row is a flight leg (the overnight flight carried over).
+  for (let n = 2; n <= dates.length; n++) {
+    await page.goto(`./#plan/${n}`);
+    const first = page.locator("#day-panel ol > li").first();
+    if ((await first.getAttribute("class"))?.includes("leg-air")) {
+      await expect(first).toContainText("を出発");
+      await expect(page.locator("#day-panel ol > li").nth(1)).toContainText("到着");
+      return;
+    }
+  }
+  test.skip(true, "this trip has no flight that lands on a later day");
+});
+
+test("packing list items can be added and removed, and stay after reload", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "the packing list does not depend on width");
+  await page.goto("./#info");
+  const items = page.locator("#packing-heading ~ ul > li");
+  test.skip((await items.count()) === 0, "this trip has no packing list");
+  const before = await items.count();
+
+  await page.getByRole("textbox", { name: "追加する持ち物" }).fill("テスト用の持ち物");
+  await page
+    .locator("section[aria-labelledby=packing-heading]")
+    .getByRole("button", { name: "追加", exact: true })
+    .click();
+  await expect(items).toHaveCount(before + 1);
+  await page.getByRole("checkbox", { name: "テスト用の持ち物" }).check();
+
+  const first = (await items.first().innerText()).trim();
+  await page.getByRole("button", { name: `「${first}」を削除` }).click();
+  await expect(items).toHaveCount(before);
+
+  await page.reload();
+  await expect(page.getByRole("checkbox", { name: "テスト用の持ち物" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: first })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "初期の持ち物に戻す" }).click();
+  await expect(page.getByRole("checkbox", { name: first })).toHaveCount(1);
+});
+
+test("packing and cost lists can be reordered with the handle", async ({ page }, info) => {
+  test.skip(info.project.name !== "390", "reordering does not depend on width");
+  await page.goto("./#info");
+  for (const heading of ["packing-heading", "costs-heading"]) {
+    const section = page.locator(`section[aria-labelledby=${heading}]`);
+    if ((await section.count()) === 0) continue;
+    const handles = section.getByRole("button", { name: /を並び替え/ });
+    test.skip((await handles.count()) < 2, "needs two items to reorder");
+    const second = await handles.nth(1).getAttribute("aria-label");
+    // Keyboard: the second item moves to the top, and the handle keeps focus.
+    await handles.nth(1).focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(handles.first()).toHaveAttribute("aria-label", second!);
+    await expect(handles.first()).toBeFocused();
+    await page.reload();
+    await expect(handles.first()).toHaveAttribute("aria-label", second!);
+  }
+});
+
+/** The cost list rows and its add form. */
+function costs(page: Page) {
+  const section = page.locator("section[aria-labelledby=costs-heading]");
+  return {
+    section,
+    rows: section.locator("tbody > tr"),
+    add: async (label: string, amount: string) => {
+      await section.getByRole("textbox", { name: "追加する費用の項目" }).fill(label);
+      await section.getByRole("textbox", { name: "金額" }).fill(amount);
+      await section.getByRole("button", { name: "追加", exact: true }).click();
+    },
+  };
+}
+
+test("costs: without the Worker, edits stay on this device", async ({ page }, info) => {
+  test.skip(info.project.name !== "390", "the cost list does not depend on width");
+  await page.goto("./#info");
+  const { section, rows, add } = costs(page);
+  test.skip((await section.count()) === 0, "this trip has no costs");
+  await expect(section).toContainText("この端末にだけ保存");
+  const before = await rows.count();
+
+  await add("テスト用の費用", "1,200");
+  await expect(rows).toHaveCount(before + 1);
+  const first = (await rows.first().locator("th").innerText()).split("\n")[0];
+  await section.getByRole("button", { name: `「${first}」を削除` }).click();
+  await expect(rows).toHaveCount(before);
+
+  await page.reload();
+  await expect(section.getByRole("rowheader", { name: "テスト用の費用" })).toBeVisible();
+  await section.getByRole("button", { name: "初期の費用に戻す" }).click();
+  await expect(rows).toHaveCount(before + 1);
+});
+
+test("costs: with the Worker, everyone edits one list; offline it is read-only", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "the cost list does not depend on width");
+  // Stand-in for worker/index.ts: one list held in the test, shared by every page load.
+  let shared = { added: [] as unknown[], removed: [] as string[] };
+  let online = true;
+  await page.route("**/api/costs", async (route) => {
+    if (!online) return route.abort("internetdisconnected");
+    const request = route.request();
+    if (request.method() === "POST") {
+      const op = request.postDataJSON();
+      if (op.type === "add") shared = { ...shared, added: [...shared.added, op.item] };
+      if (op.type === "remove") shared = { ...shared, removed: [...shared.removed, op.id] };
+    }
+    await route.fulfill({ json: shared });
+  });
+
+  await page.goto("./#info");
+  const { section, rows, add } = costs(page);
+  test.skip((await section.count()) === 0, "this trip has no costs");
+  await expect(section).toContainText("同行者全員に反映");
+  const before = await rows.count();
+  await add("みんなの費用", "50");
+  await expect(rows).toHaveCount(before + 1);
+  expect(JSON.stringify(shared)).toContain("みんなの費用");
+
+  online = false;
+  await page.reload();
+  await expect(section).toContainText("最後に読み込んだ一覧");
+  await expect(section.getByRole("rowheader", { name: "みんなの費用" })).toBeVisible();
+  await expect(section.getByRole("button", { name: "追加", exact: true })).toHaveCount(0);
+});
+
+test("vouchers: a link and a file stay on this device without the Worker", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "vouchers do not depend on width");
+  await page.goto("./#bookings");
+  const card = page.locator("li[id^='booking-']").first();
+  await expect(page.locator("#bookings-heading + p")).toContainText("この端末にだけ保存");
+
+  await card.getByRole("button", { name: /バウチャー・QR を追加/ }).click();
+  await card.getByRole("textbox", { name: "名前" }).fill("テストの QR");
+  const png = await page.screenshot({ clip: { x: 0, y: 0, width: 120, height: 120 } });
+  await card.locator("input[type=file]").setInputFiles({
+    name: "qr.png",
+    mimeType: "image/png",
+    buffer: png,
+  });
+  await card.getByRole("button", { name: "追加", exact: true }).click();
+  await card.getByRole("button", { name: /バウチャー・QR を追加/ }).click();
+  await card.getByRole("textbox", { name: "名前" }).fill("テストのリンク");
+  await card.getByRole("textbox", { name: "リンク" }).fill("https://example.com/voucher");
+  await card.getByRole("button", { name: "追加", exact: true }).click();
+
+  await page.reload();
+  await expect(card.getByRole("link", { name: /^テストのリンク/ })).toHaveAttribute(
+    "href",
+    "https://example.com/voucher",
+  );
+  await card.getByRole("button", { name: /^テストの QR/ }).click();
+  await expect(page.locator("dialog[open] img")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  page.once("dialog", (d) => void d.accept());
+  await card.getByRole("button", { name: "「テストの QR」を削除" }).click();
+  await expect(card.getByRole("button", { name: /^テストの QR/ })).toHaveCount(0);
+});
+
+test("vouchers: the Worker without Access sign-in keeps them on the device", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "vouchers do not depend on width");
+  await page.route("**/api/vouchers", (route) =>
+    route.fulfill({ status: 403, json: { error: "access" } }),
+  );
+  await page.goto("./#bookings");
+  await expect(page.locator("#bookings-heading + p")).toContainText(
+    "閲覧制限を設定すると全員で共有できる",
+  );
+});
+
 test("works offline after one visit", async ({ page, context }, info) => {
   test.skip(info.project.name !== "1440", "service worker does not depend on width");
   await page.goto("./");
@@ -178,25 +361,24 @@ test("follows the device's dark mode, and prints light", async ({ page }, info) 
   test.skip(info.project.name !== "390", "color scheme does not depend on width");
   const background = () =>
     page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("./#plan/1");
-  const dark = await background();
-  expect(dark).not.toBe("rgb(255, 255, 255)");
+  const light = await background();
+  await page.emulateMedia({ colorScheme: "dark" });
+  expect(await background()).not.toBe(light);
   await page.screenshot({ path: "artifacts/390-plan-dark.png" });
+  // Paper is white whatever the device setting.
   await page.emulateMedia({ colorScheme: "dark", media: "print" });
-  expect(await background()).toBe("rgb(255, 255, 255)");
-  await page.emulateMedia({ colorScheme: "light", media: "screen" });
   expect(await background()).toBe("rgb(255, 255, 255)");
 });
 
-test("reduced motion turns off the route animation", async ({ page }, info) => {
+test("reduced motion turns off the stamp animation", async ({ page }, info) => {
   test.skip(info.project.name !== "390", "motion does not depend on width");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./#plan/1");
   const animation = await page
-    .locator(".track")
+    .locator(".stamp")
     .first()
-    .evaluate((el) => getComputedStyle(el, "::before").animationName);
+    .evaluate((el) => getComputedStyle(el).animationName);
   expect(animation).toBe("none");
 });
 

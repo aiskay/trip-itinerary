@@ -78,6 +78,8 @@ export type Stop = Checkable & {
   flight?: string;
   /** Id of a `Stay`. Links to the bookings view. */
   stay?: string;
+  /** Id of a `Reservation` (an entry ticket, a tour, a train, a table). Links to the bookings view. */
+  reservation?: string;
   /**
    * Map position for a stop with no place of its own (a station, a meeting point).
    * Stops linked to a place, stay or flight take the position from there.
@@ -107,6 +109,27 @@ export type Move = Checkable & {
 
 export type Entry = Stop | Move;
 
+/**
+ * A flag drawn from colour bands, not an image or emoji (Windows shows no flag emoji).
+ * vertical / horizontal: equal bands. disc: a disc of colors[1] on colors[0].
+ * canton: 13 stripes alternating colors[0] and colors[1], with a plain colors[2] canton.
+ */
+export type Flag = {
+  layout: "vertical" | "horizontal" | "disc" | "canton";
+  colors: string[];
+};
+
+export type Country = {
+  ink: string;
+  flag?: Flag;
+  /**
+   * A small picture shown beside the name instead of the flag, e.g. a prefecture's mascot on a
+   * domestic trip. Import the file in trip.ts (`import emblem from "./images/emblem.svg"`).
+   * Square artwork, drawn at 28px.
+   */
+  emblem?: string;
+};
+
 export type Day = {
   /** YYYY-MM-DD in the day's local time zone. */
   date: string;
@@ -114,6 +137,11 @@ export type Day = {
   timeZone: string;
   /** Where the night is spent or the main area, e.g. "クスコ". */
   area: string;
+  /**
+   * Country of the day, e.g. "ペルー". Printed on the day's stamp and colours it (one ink per
+   * country, in order of first appearance). Leave it out for nights on a plane.
+   */
+  country?: string;
   altitude?: number;
   summary?: string;
   /** Id of a `MapArea` that frames this day. Without it the smallest area holding the day is used. */
@@ -152,6 +180,26 @@ export type Stay = Checkable & {
   coords?: LngLat;
 };
 
+/**
+ * Something booked ahead besides flights and hotels: an entry ticket with a time slot, a tour,
+ * a train seat, a restaurant table. Like the others, no booking numbers or names.
+ */
+export type Reservation = Checkable & {
+  id: string;
+  kind: "sight" | "tour" | "train" | "restaurant";
+  /** What is booked, e.g. "マチュピチュ遺跡の入場券". */
+  name: string;
+  area: string;
+  /** Local date and time of the visit (the booked entry time, the train's departure). */
+  date: string;
+  time?: ClockTime;
+  /** How and how early to book, e.g. "入場時刻ごとの定員制。日付と時刻を指定して購入する。". */
+  howToBook?: string;
+  /** The official site where it is booked. */
+  website?: string;
+  note?: string;
+};
+
 export type BudgetItem = Checkable & {
   label: string;
   cost: Money;
@@ -182,10 +230,18 @@ export type Trip = {
   /** Marks every screen as a sample with fictional data. */
   sample?: boolean;
   homeTimeZone: string;
+  /**
+   * Countries named in `days[].country`: the ink of their stamps (the main flag colour, at
+   * 4.5:1 or more on white) and a simplified flag for the day heading. Without an entry a
+   * country gets one of the shared stamp inks.
+   */
+  countries?: Record<string, Country>;
   cover: Photo;
   days: Day[];
   flights: Flight[];
   stays: Stay[];
+  /** Entry tickets, tours, trains and tables booked ahead. Listed after the hotels. */
+  reservations?: Reservation[];
   /** Airport positions by IATA code, so flight stops can be drawn on the map. */
   airports?: Record<string, LngLat>;
   /** A note that applies to every flight (e.g. where the times come from). Shown once above the tickets. */

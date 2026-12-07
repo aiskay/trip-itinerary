@@ -97,7 +97,13 @@ export function App() {
             >
               {/* Below lg the folded route map scrolls away and DayTabs shows its own fixed bar; on lg it sticks in the left rail. */}
               <div className="contents lg:sticky lg:top-[calc(var(--spacing-bar)+24px)] lg:block lg:self-start">
-                <DayTabs days={trip.days} selected={dayNumber} today={today} onSelect={selectDay} />
+                <DayTabs
+                  days={trip.days}
+                  countries={trip.countries}
+                  selected={dayNumber}
+                  today={today}
+                  onSelect={selectDay}
+                />
               </div>
               <DayPlan
                 trip={trip}

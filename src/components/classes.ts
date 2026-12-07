@@ -7,10 +7,10 @@ export const COLUMN = "px-4 md:mx-auto md:max-w-measure md:px-0";
 export const VIEW_SECTION = `${COLUMN} pt-8 pb-12 lg:max-w-[880px] lg:pt-12`;
 
 /** Heading of a whole view (予約, 情報). */
-export const VIEW_TITLE = "text-3xl font-bold tracking-wide";
+export const VIEW_TITLE = "text-2xl font-bold";
 
 /** Heading of a block inside a view. */
-export const BLOCK_TITLE = "text-xl font-bold tracking-wide";
+export const BLOCK_TITLE = "text-lg font-bold";
 
 /**
  * A small action chip: マップ, 予約詳細, この日の地図. 32px to the eye, 44px to the finger
@@ -21,8 +21,8 @@ export const ACTION =
 
 /** Accent text link that is still a 44px tap target. */
 export const TAP_LINK =
-  "inline-flex min-h-tap items-center font-bold text-accent underline decoration-2 underline-offset-4";
+  "inline-flex min-h-tap items-center font-bold text-accent underline decoration-accent/40 decoration-1 underline-offset-[5px] hover:decoration-accent";
 
 /** A round icon button beside a heading (マップ, 予約詳細). Named by aria-label; 44px to the finger. */
 export const ICON_ACTION =
-  "hit grid size-8 shrink-0 place-items-center rounded-full bg-mist text-accent hover:bg-mist-2";
+  "hit grid size-8 shrink-0 place-items-center rounded-full bg-mist text-ink-2 hover:bg-mist-2 hover:text-ink";

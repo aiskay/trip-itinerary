@@ -33,6 +33,22 @@ export default {
   region: "ペルー、ボリビア、ロサンゼルス",
   sample: true,
   homeTimeZone: TOKYO,
+  // 国旗の色は簡略化した図案用の値。インクは白地で 4.5:1 以上になる色を選ぶ。
+  countries: {
+    ペルー: {
+      ink: "#d91023",
+      flag: { layout: "vertical", colors: ["#d91023", "#ffffff", "#d91023"] },
+    },
+    ボリビア: {
+      ink: "#007a33",
+      flag: { layout: "horizontal", colors: ["#da291c", "#f4e400", "#007a33"] },
+    },
+    アメリカ: {
+      ink: "#24489a",
+      flag: { layout: "canton", colors: ["#b31942", "#ffffff", "#0a3161"] },
+    },
+    日本: { ink: "#bc002d", flag: { layout: "disc", colors: ["#ffffff", "#bc002d"] } },
+  },
   cover: {
     image: salarHexagons,
     alt: "ウユニ塩湖の乾いた湖面。塩の結晶が六角形の模様をつくり、地平線まで続いている",
@@ -91,6 +107,7 @@ export default {
       date: "2027-04-24",
       timeZone: LIMA,
       area: "リマ",
+      country: "ペルー",
       summary: "早朝にリマ到着。昼はミラフローレスと旧市街を散策し、深夜の便でボリビアへ。",
       entries: [
         { kind: "stop", time: "06:55", title: "リマ空港に到着", flight: "la2469" },
@@ -184,6 +201,7 @@ export default {
       date: "2027-04-25",
       timeZone: LA_PAZ,
       area: "ウユニ",
+      country: "ボリビア",
       altitude: 3656,
       summary: "深夜の便でラパスへ飛び、朝の便でウユニへ乗り継ぐ。午後は町の近くを軽く回る。",
       mapArea: "uyuni",
@@ -253,6 +271,7 @@ export default {
       date: "2027-04-26",
       timeZone: LA_PAZ,
       area: "ウユニ",
+      country: "ボリビア",
       altitude: 3656,
       summary: "終日ウユニ塩湖ツアー。夕日のあと、そのまま塩湖で星空を眺める。",
       mapArea: "uyuni",
@@ -261,6 +280,7 @@ export default {
           kind: "stop",
           time: "10:30",
           title: "ウユニ塩湖ツアーに参加",
+          reservation: "uyuni-tour",
           at: [-66.82352, -20.46317],
           note: "コルチャニ村の塩の加工場、国旗が並ぶ記念碑、塩のホテルの跡を回る。長靴はツアー会社が貸し出す。サングラスと日焼け止めは必携。",
           unconfirmed: true,
@@ -314,6 +334,7 @@ export default {
       date: "2027-04-27",
       timeZone: LIMA,
       area: "クスコ",
+      country: "ペルー",
       altitude: 3400,
       summary: "朝日を見てからウユニを出発。ラパスで乗り継ぎ、夕方にクスコへ。",
       mapArea: "cusco",
@@ -421,6 +442,7 @@ export default {
       date: "2027-04-28",
       timeZone: LIMA,
       area: "クスコ",
+      country: "ペルー",
       altitude: 3400,
       summary: "クスコ市内の遺跡と市場を回る。",
       mapArea: "cusco",
@@ -502,6 +524,7 @@ export default {
       date: "2027-04-29",
       timeZone: LIMA,
       area: "マチュピチュ村",
+      country: "ペルー",
       altitude: 2040,
       summary:
         "ツアー車で聖なる谷を回り、ピサックとオリャンタイタンボの遺跡を見て、夕方の列車でマチュピチュ村へ。",
@@ -592,6 +615,7 @@ export default {
           kind: "stop",
           time: "17:00",
           title: "オリャンタイタンボ駅を出発",
+          reservation: "train-machu-picchu",
           place: OLLANTAYTAMBO_STATION,
           note: "発車の30分前までに駅に到着する。持ち込める荷物は小型のリュック1つまで。",
           unconfirmed: true,
@@ -630,6 +654,7 @@ export default {
       date: "2027-04-30",
       timeZone: LIMA,
       area: "クスコ",
+      country: "ペルー",
       altitude: 3400,
       summary: "早朝にマチュピチュ遺跡を観光。夜はクスコへ戻る。",
       mapArea: "machu-picchu",
@@ -658,6 +683,7 @@ export default {
           kind: "stop",
           time: "07:00",
           title: "マチュピチュ遺跡を観光",
+          reservation: "machu-picchu",
           place: {
             name: "マチュピチュ遺跡",
             mapQuery: "Machu Picchu",
@@ -713,6 +739,7 @@ export default {
       date: "2027-05-01",
       timeZone: LIMA,
       area: "リマ",
+      country: "ペルー",
       summary: "昼の便でリマへ。午後はバランコ地区を散策する。",
       mapArea: "lima",
       entries: [
@@ -769,6 +796,7 @@ export default {
       date: "2027-05-02",
       timeZone: LIMA,
       area: "リマ",
+      country: "ペルー",
       summary:
         "ラルコ博物館で古代ペルーの土器と金細工を見て、ミラフローレスで土産を買う。夜はライトアップした遺跡の前で夕食。",
       mapArea: "lima",
@@ -845,6 +873,7 @@ export default {
           kind: "stop",
           time: "18:00",
           title: "ワカ・プクヤーナで夕食",
+          reservation: "huaca-pucllana",
           place: {
             name: "レストラン・ワカ・プクヤーナ",
             mapQuery: "Restaurante Huaca Pucllana, Miraflores, Lima",
@@ -870,6 +899,7 @@ export default {
       date: "2027-05-03",
       timeZone: LOS_ANGELES,
       area: "アナハイム",
+      country: "アメリカ",
       summary: "昼の便でロサンゼルスへ。夜にアナハイムのホテルに入る。",
       mapArea: "los-angeles",
       entries: [
@@ -904,6 +934,7 @@ export default {
       date: "2027-05-04",
       timeZone: LOS_ANGELES,
       area: "アナハイム",
+      country: "アメリカ",
       summary: "終日ディズニーランドで過ごす。",
       mapArea: "los-angeles",
       entries: [
@@ -960,6 +991,7 @@ export default {
       date: "2027-05-05",
       timeZone: LOS_ANGELES,
       area: "サンタモニカ",
+      country: "アメリカ",
       summary: "ハリウッドとグリフィス天文台を回り、夕方はサンタモニカ・ピアへ。",
       mapArea: "los-angeles",
       entries: [
@@ -1092,6 +1124,7 @@ export default {
       date: "2027-05-07",
       timeZone: TOKYO,
       area: "東京",
+      country: "日本",
       summary: "羽田空港に到着。",
       entries: [
         {
@@ -1401,6 +1434,55 @@ export default {
         [-118.53, 33.77],
         [-117.7, 34.14],
       ],
+    },
+  ],
+
+  reservations: [
+    {
+      id: "uyuni-tour",
+      kind: "tour",
+      name: "ウユニ塩湖ツアー（日帰り）",
+      area: "ウユニ",
+      date: "2027-04-26",
+      time: "10:30",
+      howToBook:
+        "ウユニの町のツアー会社に、前日までに申し込む。昼食と長靴のレンタル込みのものを選ぶ。",
+      unconfirmed: true,
+    },
+    {
+      id: "train-machu-picchu",
+      kind: "train",
+      name: "マチュピチュ行きの列車（往復）",
+      area: "オリャンタイタンボ",
+      date: "2027-04-29",
+      time: "17:00",
+      howToBook: "座席指定。往路（4月29日）と復路（4月30日）をまとめて予約する。",
+      website: "https://www.perurail.com/",
+      note: "持ち込める荷物は小型のリュック1つまで。",
+      unconfirmed: true,
+    },
+    {
+      id: "machu-picchu",
+      kind: "sight",
+      name: "マチュピチュ遺跡の入場券",
+      area: "マチュピチュ",
+      date: "2027-04-30",
+      time: "07:00",
+      howToBook: "入場時刻ごとの定員制。日付・時刻・周遊ルートを指定して事前に購入する。",
+      website: "https://tuboleto.cultura.pe/",
+      note: "入場時にパスポートを確認される。",
+      unconfirmed: true,
+    },
+    {
+      id: "huaca-pucllana",
+      kind: "restaurant",
+      name: "レストラン ワカ・プクヤーナ",
+      area: "リマ",
+      date: "2027-05-02",
+      time: "18:00",
+      howToBook: "公式サイトから席を予約する。日曜は20:00に閉まる。",
+      website: "https://www.resthuacapucllana.com/",
+      unconfirmed: true,
     },
   ],
 

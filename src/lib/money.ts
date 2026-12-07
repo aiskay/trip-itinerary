@@ -20,6 +20,11 @@ export function unitName(currency: string) {
   return c ? `${c.name}（${c.symbol}）` : currency;
 }
 
+/** Symbol and name, for the currency picker: { symbol: "S/", name: "ソル" }. */
+export function currencyParts(currency: string) {
+  return CURRENCIES[currency] ?? { symbol: currency, name: currency };
+}
+
 /** "S/152" / "Bs.350" / "6,080円" */
 export function formatMoney({ amount, currency }: Money) {
   if (currency === "JPY") return `${number.format(amount)}円`;

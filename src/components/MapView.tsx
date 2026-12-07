@@ -108,7 +108,7 @@ function AreaChip({
         href={href}
         aria-current={current ? "page" : undefined}
         className={`hit inline-flex h-8 items-center rounded-full px-3 text-sm font-bold whitespace-nowrap ${
-          current ? "bg-ink text-paper" : "bg-mist text-ink hover:bg-mist-2"
+          current ? "bg-accent text-on-accent" : "bg-mist text-ink hover:bg-mist-2"
         }`}
       >
         {children}
@@ -198,7 +198,7 @@ function AreaPlan({
               href={routeHref({ view: "plan", param: String(day) })}
               className="flex min-h-tap items-center gap-3 border-b border-rule"
             >
-              <span className="num font-bold text-accent">{day}日目</span>
+              <span className="num font-bold">{day}日目</span>
               <span className="num text-sm text-ink-2">{formatDate(trip.days[day - 1].date)}</span>
               <span className="min-w-0 flex-1 truncate font-bold">{trip.days[day - 1].area}</span>
               <ChevronRight size={18} aria-hidden className="shrink-0 text-ink-2" />

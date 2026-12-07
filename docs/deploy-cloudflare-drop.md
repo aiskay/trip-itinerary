@@ -62,6 +62,43 @@ vp dlx wrangler@latest deploy ./dist/<slug> --name <slug> --temporary --compatib
 
 Service Worker は、次にページを開いたときに新しい版を取得する（HTML はネットワークを優先し、通信できないときだけ保存した版を使う）。
 
+## 費用を全員で共有する（Workers + Durable Object）
+
+情報の画面の「費用」を同行者全員で共有するには、Drop ではなく Workers として公開する。静的ファイルはそのまま配信し、`/api/costs` だけを `worker/index.ts` が受けて、Durable Object（`CostStore`）に保存する。Drop で公開した場合は、費用は各端末に保存される（壊れはしない）。
+
+- `wrangler.jsonc` の `name` と `assets.directory` を旅に合わせる（例: `shiori-uyuni`、`./dist/uyuni`）。
+- サインインしていなければ `--temporary` で一時公開できる（2026-12-08 に確認。Durable Object も使えた）。60 分以内に Claim しないと消える。サインイン済みなら `--temporary` を付けない。
+
+```bash
+vp run build <slug>
+vp run check-dist <slug>
+vp dlx wrangler@latest deploy --temporary     # wrangler.jsonc を読む
+```
+
+手元で確かめる（Durable Object は手元に作られる。本番のデータには触れない）:
+
+```bash
+vp run build <slug>
+vp dlx wrangler@latest dev --port 8787        # http://localhost:8787/#info
+```
+
+- URL を知っている人ならだれでも費用を書き換えられる。同行者以外に見せたくないなら、下の Cloudflare Access で閲覧者を限る。
+- 最初は KV に置いたが、KV は書いた直後の読み出しでも古い値を返すことがあり（最大 60 秒）、続けて編集すると前の編集が消えた。Durable Object は 1 か所で順に処理するので、続けて・同時に編集しても消えない（手元で 15 件、公開先で 3 件の連続編集を確かめた）。
+- ほかの人の変更は、ページを開き直したとき・画面に戻ったとき・通信が戻ったときに読み直す。
+
+## バウチャー・QR を共有する（Cloudflare Access が必須）
+
+バウチャーや QR は見せれば使えてしまうので、Worker は Cloudflare Access のサインイン（`Cf-Access-Jwt-Assertion` の JWT）を署名・宛先・期限まで確かめたときだけ返す。Access を設定していない公開先では 403 を返し、画面は各端末への保存に切り替わる。
+
+1. 一時公開なら、先に Claim して自分のアカウントにする（Access の設定にはアカウントが要る）。
+2. ダッシュボードで Worker を開き、workers.dev の経路に Cloudflare Access を有効にする。許可するのは同行者のメールアドレスだけにする。
+3. 表示されたチームのドメイン（`https://<team>.cloudflareaccess.com`）とアプリの AUD を、`wrangler.jsonc` の `vars` の `ACCESS_TEAM_DOMAIN` と `ACCESS_AUD` に書いて、もう一度 deploy する（どちらも秘密ではない）。
+4. 情報が「バウチャー・QR は同行者全員で共有」に変わったことを、予約の画面の上の説明で確かめる。
+
+- Access を外すと、Worker は 403 を返すようになり、共有のバウチャーは見えなくなる（消えはしない）。
+- 手順 2・3 は 2026-12-08 時点で未検証。Access の画面の名前が変わっていたら、この節を直す。
+- 手元で共有の動きを試すときだけ、`vp dlx wrangler@latest dev --var ACCESS_DEV_BYPASS:1` を使う（localhost でしか効かない）。
+
 ## 閲覧者を限る
 
 Claim したあとなら、Cloudflare のダッシュボードで「Make your site private」から Cloudflare Access のポリシーを付けられる（同行者のメールアドレスだけを許可する、など）。手順は Cloudflare の画面に従う。

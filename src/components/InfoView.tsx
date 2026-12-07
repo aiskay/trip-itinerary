@@ -1,11 +1,12 @@
+import { Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { formatMoney, formatYen, toYen, unitName } from "../lib/money";
-import { formatYearDate } from "../lib/time";
+import { sortByOrder, useReorder } from "../lib/reorder";
 import type { Trip } from "../types/trip";
 import { BLOCK_TITLE, TAP_LINK, VIEW_SECTION, VIEW_TITLE } from "./classes";
-import { Unconfirmed } from "./Marks";
+import { Costs } from "./Costs";
+import { ReorderHandle } from "./Reorder";
 
-/** 情報: メモ、持ち物、予算。PC では 2 列に分ける。写真の出典は各写真のそばに出す。 */
+/** 情報: メモ、持ち物、費用。PC では 2 列に分ける。写真の出典は各写真のそばに出す。 */
 export function InfoView({ trip }: { trip: Trip }) {
   return (
     <section aria-labelledby="info-heading" className={VIEW_SECTION}>
@@ -16,9 +17,9 @@ export function InfoView({ trip }: { trip: Trip }) {
       <div className="lg:mt-4 lg:grid lg:grid-cols-2 lg:gap-x-12">
         <div>
           {trip.notes && trip.notes.length > 0 && (
-            <ul className="mt-8">
+            <ul className="mt-6 grid gap-3">
               {trip.notes.map((note) => (
-                <li key={note.title} className="border-b border-rule py-4 first:pt-0">
+                <li key={note.title} className="rounded-lg bg-paper p-4">
                   <h3 className="text-lg font-bold">{note.title}</h3>
                   <p className="mt-1">{note.body}</p>
                   {note.href && (
@@ -42,96 +43,82 @@ export function InfoView({ trip }: { trip: Trip }) {
             <Packing items={trip.packing} storageKey={`shiori:${trip.title}:packing`} />
           )}
         </div>
-        <div>{trip.budget && <Budget budget={trip.budget} />}</div>
+        <div>{trip.budget && <Costs trip={trip} budget={trip.budget} />}</div>
       </div>
     </section>
   );
 }
 
-function Budget({ budget }: { budget: NonNullable<Trip["budget"]> }) {
-  const total = budget.items.reduce((sum, item) => sum + (toYen(item.cost, budget.rates) ?? 0), 0);
-  return (
-    <section className="mt-8" aria-labelledby="budget-heading">
-      <h3 id="budget-heading" className={BLOCK_TITLE}>
-        予算
-      </h3>
-      <p className="mt-1 text-sm text-ink-2">{formatYearDate(budget.asOf)}時点のレートで換算。</p>
-      <ul className="mt-3 flex flex-wrap gap-2 text-sm">
-        {budget.rates.map((rate) => (
-          <li key={rate.currency} className="num rounded-full bg-mist px-3 py-1">
-            1{unitName(rate.currency)}＝{rate.yen}円
-          </li>
-        ))}
-      </ul>
-      <table className="mt-4 w-full border-collapse text-left">
-        <thead>
-          <tr className="border-b border-ink text-xs text-ink-2">
-            <th scope="col" className="py-2 pr-3 font-normal">
-              項目
-            </th>
-            <th scope="col" className="py-2 pr-3 text-right font-normal">
-              現地通貨
-            </th>
-            <th scope="col" className="py-2 text-right font-normal">
-              円
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {budget.items.map((item) => {
-            const yen = toYen(item.cost, budget.rates);
-            return (
-              <tr key={item.label} className="border-b border-rule align-top">
-                <th scope="row" className="py-2 pr-3 font-normal">
-                  {item.label}
-                  {item.unconfirmed && (
-                    <span className="ml-2">
-                      <Unconfirmed />
-                    </span>
-                  )}
-                  {item.note && <span className="block text-sm text-ink-2">{item.note}</span>}
-                </th>
-                <td className="num py-2 pr-3 text-right whitespace-nowrap">
-                  {formatMoney(item.cost)}
-                </td>
-                <td className="num py-2 text-right font-bold whitespace-nowrap">
-                  {yen === undefined ? "—" : formatYen(yen)}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row" colSpan={2} className="pt-4 pr-3 text-right font-bold">
-              合計
-            </th>
-            <td className="num pt-4 text-right text-xl font-bold whitespace-nowrap">
-              {formatYen(total)}
-            </td>
-          </tr>
-        </tfoot>
-      </table>
-    </section>
-  );
+type PackingEdits = { added: string[]; removed: string[]; order?: string[] };
+
+function load<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
-/** チェック状態はこの端末にだけ保存する（通信なしでも使える）。 */
+/**
+ * 持ち物。旅のデータの一覧を初期値にして、チェック・追加・削除をこの端末にだけ保存する
+ * （通信なしでも使える）。保存するのは差分だけなので、データ側の一覧を直しても反映される。
+ */
 function Packing({ items, storageKey }: { items: string[]; storageKey: string }) {
-  const [checked, setChecked] = useState<string[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(storageKey) ?? "[]");
-    } catch {
-      return [];
-    }
-  });
+  const [checked, setChecked] = useState<string[]>(() => load(storageKey, []));
+  const [edits, setEdits] = useState<PackingEdits>(() =>
+    load(`${storageKey}:edits`, { added: [], removed: [] }),
+  );
+  const [draft, setDraft] = useState("");
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     localStorage.setItem(storageKey, JSON.stringify(checked));
   }, [checked, storageKey]);
+  useEffect(() => {
+    localStorage.setItem(`${storageKey}:edits`, JSON.stringify(edits));
+  }, [edits, storageKey]);
+
+  const all = [...items.filter((i) => !edits.removed.includes(i)), ...edits.added];
+  const reorder = useReorder(sortByOrder(all, String, edits.order), (order, moved) => {
+    setEdits((prev) => ({ ...prev, order }));
+    setMessage(`「${moved}」を${order.indexOf(moved) + 1}番目に移動した`);
+  });
+  const list = sortByOrder(all, String, reorder.order);
 
   const toggle = (item: string) =>
     setChecked((prev) => (prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item]));
+
+  const remove = (item: string) => {
+    setEdits((prev) =>
+      items.includes(item)
+        ? { ...prev, removed: [...prev.removed, item] }
+        : { ...prev, added: prev.added.filter((x) => x !== item) },
+    );
+    setChecked((prev) => prev.filter((x) => x !== item));
+    setMessage(`「${item}」を削除した`);
+  };
+
+  const add = () => {
+    const item = draft.trim();
+    if (!item) return;
+    if (list.includes(item)) {
+      setMessage(`「${item}」はすでに一覧にある`);
+      return;
+    }
+    setEdits((prev) =>
+      items.includes(item)
+        ? { ...prev, removed: prev.removed.filter((x) => x !== item) }
+        : { ...prev, added: [...prev.added, item] },
+    );
+    setDraft("");
+    setMessage(`「${item}」を追加した`);
+  };
+
+  const restore = () => {
+    setEdits((prev) => ({ ...prev, removed: [] }));
+    setMessage("初期の持ち物に戻した");
+  };
 
   return (
     <section className="mt-8" aria-labelledby="packing-heading">
@@ -139,29 +126,82 @@ function Packing({ items, storageKey }: { items: string[]; storageKey: string })
         持ち物
       </h3>
       <p className="mt-1 text-sm text-ink-2">
-        チェック状態はこの端末にのみ保存。
+        チェック・追加・削除・並び替えは、この端末にだけ保存。
         <span className="num ml-2 font-bold text-ink">
-          {checked.filter((c) => items.includes(c)).length}/{items.length}
+          {checked.filter((c) => list.includes(c)).length}/{list.length}
         </span>
       </p>
-      <ul className="mt-3">
-        {items.map((item) => {
-          const done = checked.includes(item);
-          return (
-            <li key={item} className="border-b border-rule">
-              <label className="flex min-h-tap cursor-pointer items-center gap-3 py-1">
-                <input
-                  type="checkbox"
-                  checked={done}
-                  onChange={() => toggle(item)}
-                  className="size-[22px] shrink-0 accent-accent"
-                />
-                <span className={done ? "text-ink-2 line-through" : undefined}>{item}</span>
-              </label>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="mt-3 rounded-lg bg-paper px-4 pb-4">
+        <ul>
+          {list.map((item) => {
+            const done = checked.includes(item);
+            return (
+              <li
+                key={item}
+                {...reorder.rowProps(item)}
+                className="reorder-row flex items-center gap-2 border-b border-rule"
+              >
+                <ReorderHandle label={item} props={reorder.handle(item)} />
+                <label className="flex min-h-tap min-w-0 flex-1 cursor-pointer items-center gap-3 py-1">
+                  <input
+                    type="checkbox"
+                    checked={done}
+                    onChange={() => toggle(item)}
+                    className="size-[22px] shrink-0 accent-accent"
+                  />
+                  <span className={done ? "text-ink-2 line-through" : undefined}>{item}</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => remove(item)}
+                  aria-label={`「${item}」を削除`}
+                  title="削除"
+                  className="hit grid size-8 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-mist hover:text-ink print:hidden"
+                >
+                  <X size={16} aria-hidden />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <form
+          className="mt-3 flex gap-2 print:hidden"
+          onSubmit={(event) => {
+            event.preventDefault();
+            add();
+          }}
+        >
+          <label className="flex min-h-tap min-w-0 flex-1 items-center rounded-md bg-mist px-3 focus-within:outline-2 focus-within:outline-accent">
+            <span className="sr-only">追加する持ち物</span>
+            <input
+              type="text"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder="持ち物を追加"
+              enterKeyHint="done"
+              className="w-full min-w-0 bg-transparent py-2 outline-none placeholder:text-ink-2"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={!draft.trim()}
+            className="inline-flex min-h-tap shrink-0 items-center gap-1 rounded-full bg-ink px-4 text-sm font-bold text-paper disabled:bg-mist disabled:text-ink-2"
+          >
+            <Plus size={16} aria-hidden />
+            追加
+          </button>
+        </form>
+      </div>
+      {edits.removed.length > 0 && (
+        <p className="mt-2 print:hidden">
+          <button type="button" onClick={restore} className={TAP_LINK}>
+            初期の持ち物に戻す
+          </button>
+        </p>
+      )}
+      <p role="status" className="sr-only">
+        {message}
+      </p>
     </section>
   );
 }

@@ -1,7 +1,7 @@
 @layer base {
   html {
     color-scheme: light dark;
-    background: var(--color-paper);
+    background: var(--color-ground);
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 100%;
@@ -56,6 +56,37 @@
 }
 
 @layer components {
+  :root {
+    --route-color: color-mix(in srgb, var(--color-ink-2) 30%, transparent);
+  }
+
+  /*
+   * 国のインク: style 属性の --country（国旗の色）を、ダークモードでは白を 55% 混ぜて明るくする。
+   * 使う側は --country-ink を読む。
+   */
+  .country-ink {
+    --country-ink: var(--country);
+  }
+  @media screen and (prefers-color-scheme: dark) {
+    .country-ink {
+      --country-ink: color-mix(in srgb, var(--country) 45%, #ffffff);
+    }
+  }
+
+  /*
+   * 日の見出し: 白い券。国の色は国旗とスタンプだけに使い、時刻や文字は墨のまま
+   * （色を使いすぎると、スタンプが目立たなくなる）。
+   */
+  .day-head {
+    background: var(--color-paper);
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  /* 日付の丸の縁: 国の色を券の色に混ぜて淡くする。選んだ日だけ国の色で塗る（DayTabs.tsx） */
+  .station-ring {
+    border-color: color-mix(in srgb, var(--country-ink) 55%, var(--color-paper));
+  }
+
   /* 数字と欧文: 時刻、日付、空港コード、金額。Archivo の等幅数字で桁をそろえる。 */
   .num {
     font-family: var(--font-num);
@@ -81,70 +112,104 @@
     transform: translate(-50%, -50%);
   }
 
-  /* ---------- 路線（タイムライン） ----------
-   * 1 日の予定は 1 本の路線。行ごとに線の一部を描き、駅（予定）を丸、乗り物を丸い札で示す。
-   * 線の x 座標 = 時刻列 + 列の間 + 路線列の半分。
+  /* ---------- チケット（タイムライン） ----------
+   * 予定は 1 枚のチケット。左の半券に時刻、切り取り線の上下に半円の切り欠き。
+   * 切り欠きはページの地の色で塗った丸を、切り取り線の両端に重ねて作る。
    */
-  .track {
-    --track-x: calc(var(--spacing-time) + var(--spacing-3) + var(--spacing-track) / 2);
-    --station-y: 20px; /* 行の上端から駅の丸の中心まで（pt-2 + 1 行目の半分） */
+  .ticket-body {
     position: relative;
+    border-left: 2px dashed var(--color-rule);
   }
-  .track::before {
+  .ticket-body::before,
+  .ticket-body::after {
     content: "";
     position: absolute;
-    top: 0;
-    bottom: 0;
-    left: calc(var(--track-x) - 1.5px);
-    width: 3px;
-    background: var(--color-accent);
-    transform-origin: top;
-    animation: var(--animate-draw);
-    animation-delay: calc(var(--i, 0) * 45ms);
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-  .track-start::before {
-    top: var(--station-y);
-  }
-  .track-end::before {
-    bottom: auto;
-    height: var(--station-y);
-  }
-  .track-solo::before {
-    display: none;
-  }
-  /* 飛行機の区間は破線（地図の線と同じ約束） */
-  .track-air::before {
-    background: repeating-linear-gradient(
-      to bottom,
-      var(--color-accent) 0 7px,
-      transparent 7px 12px
-    );
-  }
-
-  .station-dot {
+    left: -9px;
     width: 16px;
     height: 16px;
     border-radius: var(--radius-full);
+    background: var(--color-ground);
+  }
+  .ticket-body::before {
+    top: -8px;
+  }
+  .ticket-body::after {
+    bottom: -8px;
+  }
+
+  /* 移動: チケットの間を、半券の中心を通る点線でつなぐ。飛行機の区間は破線 */
+  .leg {
+    position: relative;
+  }
+  .leg::before {
+    content: "";
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    left: calc(var(--spacing-stub) / 2 - 1px);
+    border-left: 2px dotted color-mix(in srgb, var(--color-ink-2) 55%, transparent);
+  }
+  .leg-air::before {
+    border-left-style: dashed;
+  }
+
+  /* 並び替え: 持ち上げた行は券のように浮かせる（src/lib/reorder.ts）。長押しで文字を選ばせない */
+  .reorder-row {
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .reorder-row[data-lifted] {
     background: var(--color-paper);
-    border: 4px solid var(--color-accent);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-float);
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
+  /* ---------- スタンプ ----------
+   * 入国スタンプ風の丸い印。インクの色（--country-ink）は国ごと、傾き（--tilt）は日ごと。
+   */
+  .stamp {
+    position: relative;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 96px;
+    height: 96px;
+    border: 3px solid var(--country-ink);
+    border-radius: var(--radius-full);
+    color: var(--country-ink);
+    transform: rotate(var(--tilt, 0deg));
+    animation: var(--animate-stamp);
+    /* ゴム印のかすれ: 細かいノイズで、インクを少しだけ抜く */
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2 2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    mask-size: 96px 96px;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
-
-  /* いま: 路線を横切る印 */
-  .now-line::after {
+  .stamp::before {
     content: "";
     position: absolute;
-    left: var(--track-x);
-    right: 0;
-    top: 50%;
-    height: 2px;
-    background: var(--color-accent);
+    inset: 5px;
+    border: 1px solid var(--country-ink);
+    border-radius: inherit;
+  }
+  .stamp-label {
+    max-width: 72px;
+    overflow: hidden;
+    font-size: var(--text-xs);
+    font-weight: var(--font-weight-bold);
+    line-height: 1;
+    letter-spacing: 0.08em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* ---------- 日付の路線図（タブ） ----------
+   * 線は淡いグレー。駅の丸はその日の国のスタンプの色（DayTabs.tsx）。
    * スマートフォンとタブレット: 段ごとに折り返す路線図。偶数段は右から左へ進み、
    * 段の端で線が U ターンする。PC: 左列に縦に通す。どちらも最初と最後の駅で線を止める。
    */
@@ -171,7 +236,7 @@
       left: calc(var(--cell) / 2);
       width: calc(var(--cell) * (var(--count) - 1));
       height: 3px;
-      background: var(--color-accent);
+      background: var(--route-color);
     }
     .is-reversed > .route-line {
       left: auto;
@@ -183,14 +248,14 @@
       right: 0;
       width: calc(var(--cell) / 2);
       height: calc(var(--row-h) + 3px);
-      border: 3px solid var(--color-accent);
+      border: 3px solid var(--route-color);
       border-left: 0;
       border-radius: 0 var(--radius-full) var(--radius-full) 0;
     }
     .is-reversed > .route-turn {
       right: auto;
       left: 0;
-      border-left: 3px solid var(--color-accent);
+      border-left: 3px solid var(--route-color);
       border-right: 0;
       border-radius: var(--radius-full) 0 0 var(--radius-full);
     }
@@ -207,7 +272,7 @@
       bottom: 0;
       left: calc(var(--spacing-4) - 1.5px);
       width: 3px;
-      background: var(--color-accent);
+      background: var(--route-color);
     }
     .line-v.is-first::before {
       top: 50%;
@@ -235,6 +300,7 @@
   /* ---------- 予約票 ---------- */
   /* 切り取り線と、両端の半円の切り欠き */
   .perforation {
+    --inset: 16px; /* 切り取り線が券の縁から何 px 内側で始まるか */
     position: relative;
     border-top: 2px dashed var(--color-rule);
   }
@@ -246,14 +312,14 @@
     width: 20px;
     height: 20px;
     border-radius: var(--radius-full);
-    background: var(--color-paper);
+    background: var(--color-ground);
   }
-  /* 切り取り線は予約票の左右 16px 内側から始まるので、丸の中心を票の縁に合わせる */
+  /* 丸の中心を券の縁に合わせる */
   .perforation::before {
-    left: -26px;
+    left: calc(-1 * var(--inset) - 10px);
   }
   .perforation::after {
-    right: -26px;
+    right: calc(-1 * var(--inset) - 10px);
   }
 
   /* ---------- 下部ナビ ---------- */

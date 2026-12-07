@@ -37,7 +37,7 @@ export function MapLink({
         title={icon ? label : undefined}
         className={`${icon ? ICON_ACTION : ACTION} print:hidden`}
       >
-        <MapPin size={icon ? 16 : 14} aria-hidden className="text-accent" />
+        <MapPin size={icon ? 16 : 14} aria-hidden className="text-ink-2" />
         {!icon && (
           <>
             マップ<span className="sr-only">で{name}を開く</span>
@@ -54,7 +54,7 @@ export function SiteLink({ href, name }: { href: string; name: string }) {
   return (
     <>
       <a href={href} target="_blank" rel="noopener noreferrer" className={`${ACTION} print:hidden`}>
-        <Globe size={14} aria-hidden className="text-accent" />
+        <Globe size={14} aria-hidden className="text-ink-2" />
         公式サイト<span className="sr-only">（{name}）</span>
       </a>
       <span className="hidden text-sm break-all text-ink-2 print:inline">公式サイト: {href}</span>

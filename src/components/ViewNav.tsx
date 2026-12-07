@@ -30,7 +30,7 @@ export function ViewNav({ current, planHref, variant }: Props) {
       data-print="hide"
       className={
         float
-          ? `nav-float fixed inset-x-3 z-30 mx-auto max-w-[480px] rounded-xl bg-night p-1 shadow-float lg:hidden ${tucked ? "is-tucked" : ""}`
+          ? `nav-float fixed inset-x-3 z-30 mx-auto max-w-[480px] rounded-xl bg-paper p-1 shadow-float lg:hidden ${tucked ? "is-tucked" : ""}`
           : "hidden lg:block"
       }
     >
@@ -46,18 +46,14 @@ export function ViewNav({ current, planHref, variant }: Props) {
                 className={
                   float
                     ? `flex min-h-[56px] items-center justify-center gap-2 rounded-lg text-sm font-bold ${
-                        active ? "bg-on-night text-night" : "text-ink-3 hover:text-on-night"
+                        active ? "bg-ink text-paper" : "text-ink-2 hover:text-ink"
                       }`
                     : `flex min-h-tap items-center gap-2 rounded-full px-4 text-sm font-bold ${
                         active ? "bg-ink text-paper" : "text-ink-2 hover:bg-mist hover:text-ink"
                       }`
                 }
               >
-                <Icon
-                  size={float ? 20 : 18}
-                  aria-hidden
-                  className={active && float ? "text-accent" : undefined}
-                />
+                <Icon size={float ? 20 : 18} aria-hidden />
                 {label}
               </a>
             </li>

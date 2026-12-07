@@ -1,0 +1,27 @@
+// 費用を全員で共有する公開（Workers + Durable Object）の設定。Drop で公開するときは使わない。
+// 旅ごとに name と assets.directory を変える（docs/deploy-cloudflare-drop.md「費用を全員で共有する」）。
+{
+  "name": "shiori-sample",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist/sample",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
+  },
+  // 費用の一覧を置く Durable Object（worker/index.ts の CostStore）。SQLite 版は無料プランでも使える。
+  "durable_objects": {
+    "bindings": [
+      { "name": "COSTS", "class_name": "CostStore" },
+      // バウチャー・QR（worker/vouchers.ts）。Cloudflare Access を設定したときだけ使われる。
+      { "name": "VOUCHERS", "class_name": "VoucherStore" },
+    ],
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["CostStore"] },
+    { "tag": "v2", "new_sqlite_classes": ["VoucherStore"] },
+  ],
+  // Cloudflare Access を設定したら、チームのドメインとアプリの AUD を書く（秘密ではない）。
+  // 空のままなら、バウチャーは共有されず各端末に保存される。
+  "vars": { "ACCESS_TEAM_DOMAIN": "", "ACCESS_AUD": "" },
+}
