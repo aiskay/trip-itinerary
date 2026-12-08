@@ -57,7 +57,11 @@
   .ticket {
     border: 1px solid var(--color-rule);
   }
-  .stamp {
-    animation: none;
+  /* 紙では動かさない（浮かび上がる途中の透明なまま刷られないように） */
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

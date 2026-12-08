@@ -147,9 +147,9 @@ function Packing({ items, storageKey }: { items: string[]; storageKey: string })
                     type="checkbox"
                     checked={done}
                     onChange={() => toggle(item)}
-                    className="size-[22px] shrink-0 accent-accent"
+                    className="check-pop size-[22px] shrink-0 accent-accent"
                   />
-                  <span className={done ? "text-ink-2 line-through" : undefined}>{item}</span>
+                  <span className={`strike ${done ? "is-done text-ink-2" : ""}`}>{item}</span>
                 </label>
                 <button
                   type="button"

@@ -10,6 +10,7 @@ const VIEWS = [
   { hash: "#plan/1", name: "plan" },
   { hash: "#map/all", name: "map" },
   { hash: "#bookings", name: "bookings" },
+  { hash: "#guide", name: "guide" },
   { hash: "#info", name: "info" },
 ];
 
@@ -144,6 +145,40 @@ test("timeline links open the matching booking", async ({ page }, info) => {
   await link.click();
   await expect(page).toHaveURL(/#bookings\/.+/);
   await expect(page.locator("li[id^='booking-']:focus")).toBeVisible();
+});
+
+test("guides open from the list and link back to the day they are visited", async ({
+  page,
+}, info) => {
+  const errors = collectErrors(page);
+  await page.goto("./#guide");
+  const cards = page.locator("main a[href^='#guide/']");
+  test.skip((await cards.count()) === 0, "this trip has no guides");
+  const count = await cards.count();
+  for (let i = 0; i < count; i++) {
+    await page.goto("./#guide");
+    await cards.nth(i).click();
+    await expect(page).toHaveURL(/#guide\/.+/);
+    for (const name of ["背景と歴史", "見どころ", "回り方"]) {
+      await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+    }
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, "horizontal scroll").toBeLessThanOrEqual(0);
+    await page.screenshot({
+      path: `artifacts/${info.project.name}-guide-${i + 1}.png`,
+      fullPage: true,
+    });
+  }
+  // From a guide back to its day, where the stop links to the guide again.
+  const day = page.locator("main a[href^='#plan/']").first();
+  if ((await day.count()) > 0) {
+    await day.click();
+    await expect(page).toHaveURL(/#plan\/\d+/);
+    await expect(page.getByRole("link", { name: "ガイドを読む" }).first()).toBeVisible();
+  }
+  expect(errors).toEqual([]);
 });
 
 test("a flight that lands the next day is drawn again before the arrival", async ({

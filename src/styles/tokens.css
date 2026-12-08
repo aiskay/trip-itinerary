@@ -16,6 +16,11 @@
   --color-rule: #dce2e9; /* 罫: 区切り線、切り取り線（文字には使わない） */
   --color-night: #24262b; /* 暗い面: サンプルの帯、通知。ダークモードでも暗いまま */
   --color-on-night: #ffffff; /* 暗い面と写真の上の文字 */
+  /* 下部ナビ: 券（白）の上に重なっても見分けられるよう、券と違う濃い帯にする */
+  --color-bar: #24262b; /* 帯 */
+  --color-on-bar: #b9bdc6; /* 選んでいない項目（帯で 8.0:1） */
+  --color-bar-pill: #ffffff; /* 選んだ項目の丸 */
+  --color-on-bar-pill: #24262b; /* 丸の上の文字（15.1:1） */
   --color-caution: #7a4a00; /* 要確認の文字 */
   --color-caution-wash: #fff0c7; /* 要確認の地 */
   --color-accent: var(--trip-accent); /* 旅の色: 旅ごと */
@@ -156,6 +161,11 @@
     --color-rule: #4a5466;
     --color-night: #394252;
     --color-on-night: #f3f5f9;
+    /* 下部ナビは券（#2e3644）より明るい帯にして浮かせる */
+    --color-bar: #56627a;
+    --color-on-bar: #e3e7ee; /* 帯で 4.9:1 */
+    --color-bar-pill: #f1f3f6;
+    --color-on-bar-pill: #101419; /* 16.6:1 */
     --color-caution: #ffd37a;
     --color-caution-wash: #4a3810;
     --shadow-float: 0 12px 32px -8px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.25);

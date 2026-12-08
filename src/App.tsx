@@ -4,6 +4,7 @@ import { Bookings } from "./components/Bookings";
 import { Hero, TopBar } from "./components/Cover";
 import { DayPlan } from "./components/DayPlan";
 import { DayTabs } from "./components/DayTabs";
+import { GuideView } from "./components/Guide";
 import { InfoView } from "./components/InfoView";
 import { MapView } from "./components/MapView";
 import { ViewNav } from "./components/ViewNav";
@@ -84,10 +85,12 @@ export function App() {
       <TopBar trip={trip} view={route.view} planHref={planHref} />
       {route.view === "plan" && <Hero trip={trip} status={status} now={now} />}
 
+      {/* Re-mounted per view so each view fades in when it is chosen. */}
       <main
+        key={route.view}
         id="main"
         tabIndex={-1}
-        className={`focus:outline-none ${route.view === "map" ? "pb-nav-safe lg:pb-0" : "pb-nav-safe lg:pb-16"}`}
+        className={`view-fade focus:outline-none ${route.view === "map" ? "pb-nav-safe lg:pb-0" : "pb-nav-safe lg:pb-16"}`}
       >
         {route.view === "plan" && (
           <>
@@ -131,6 +134,7 @@ export function App() {
         )}
         {route.view === "map" && <MapView trip={trip} geometry={geometry} area={mapArea} />}
         {route.view === "bookings" && <Bookings trip={trip} focus={route.param} />}
+        {route.view === "guide" && <GuideView trip={trip} id={route.param} />}
         {route.view === "info" && <InfoView trip={trip} />}
       </main>
 

@@ -2,13 +2,14 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 /**
  * View state lives in the URL hash so it survives reloads and can be shared:
- *   #plan/3 → 旅程の3日目   #map/cusco → 地図のクスコ   #bookings/aa168 → 予約の AA 168   #info → 情報
+ *   #plan/3 → 旅程の3日目   #map/cusco → 地図のクスコ   #bookings/aa168 → 予約の AA 168
+ *   #guide → ガイド一覧   #guide/machu-picchu → マチュピチュのガイド   #info → 情報
  * Hash routing needs no server rewrite rules, which Cloudflare Drop does not offer.
  */
-export type View = "plan" | "map" | "bookings" | "info";
+export type View = "plan" | "map" | "bookings" | "guide" | "info";
 export type Route = { view: View; param?: string };
 
-const VIEWS: View[] = ["plan", "map", "bookings", "info"];
+const VIEWS: View[] = ["plan", "map", "bookings", "guide", "info"];
 
 function parseRoute(hash: string): Route {
   const [view, param] = decodeURIComponent(hash.replace(/^#/, "")).split("/");

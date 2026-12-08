@@ -1,4 +1,5 @@
 import { ChevronRight } from "lucide-react";
+import { useState } from "react";
 import { routeHref, type View } from "../lib/route";
 import { daysBetween, formatDate, formatRange, nextEntryIndex, type TripStatus } from "../lib/time";
 import type { Stop, Trip } from "../types/trip";
@@ -7,6 +8,9 @@ import { ViewNav } from "./ViewNav";
 
 type Props = { trip: Trip; status: TripStatus; now: number };
 
+/** The cover photo settles in once per page load, not every time the plan view comes back. */
+let coverShown = false;
+
 /**
  * 表紙: 大きなチケット。上は写真に旅の名前を重ね、切り取り線の下の半券に日程と今の状況を書く。
  * 旅程の画面だけに出す。
@@ -14,6 +18,11 @@ type Props = { trip: Trip; status: TripStatus; now: number };
 export function Hero({ trip, status, now }: Props) {
   const first = trip.days[0].date;
   const last = trip.days[trip.days.length - 1].date;
+  const [settle] = useState(() => {
+    const first = !coverShown;
+    coverShown = true;
+    return first;
+  });
   return (
     <header className="px-3 pt-3 md:px-6 md:pt-6 lg:mx-auto lg:max-w-[1360px] lg:px-8">
       <div className="rounded-xl bg-paper print:bg-transparent">
@@ -22,15 +31,19 @@ export function Hero({ trip, status, now }: Props) {
             photo={trip.cover}
             priority
             sizes="(min-width: 1360px) 1296px, (min-width: 1024px) calc(100vw - 64px), 100vw"
-            className="absolute inset-0 size-full"
+            className={`absolute inset-0 size-full ${settle ? "cover-settle" : ""}`}
           />
           <PhotoCredit
             id={trip.cover.credit}
             className="absolute top-2 right-4 z-[1] text-on-night/70 md:right-8 lg:top-4 lg:right-12 print:hidden"
           />
           <div className="relative z-[1] px-4 pb-4 md:px-8 md:pb-6 lg:px-12 lg:pb-8 print:px-0">
-            <p className="text-sm font-bold">{trip.region}</p>
-            <h1 className="mt-1 text-3xl font-bold lg:text-4xl">{trip.title}</h1>
+            <p className={`text-sm font-bold ${settle ? "cover-title" : ""}`}>{trip.region}</p>
+            <h1
+              className={`mt-1 text-3xl font-bold lg:text-4xl ${settle ? "cover-title [animation-delay:120ms]" : ""}`}
+            >
+              {trip.title}
+            </h1>
           </div>
         </div>
         <div

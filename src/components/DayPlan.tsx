@@ -1,6 +1,6 @@
-import { BedDouble, Clock, Map as MapIcon, Mountain, Ticket } from "lucide-react";
+import { BedDouble, BookOpen, Clock, Map as MapIcon, Mountain, Ticket } from "lucide-react";
 import type { CSSProperties } from "react";
-import { formatMoney, formatYen, toYen } from "../lib/money";
+import { formatWithYen } from "../lib/money";
 import { routeHref } from "../lib/route";
 import { stampColors, stampTilt } from "../lib/stamps";
 import {
@@ -13,7 +13,7 @@ import {
   offsetLabel,
   zoneName,
 } from "../lib/time";
-import type { Day, Entry, Money, Move, Place, Rate, Stop, Trip } from "../types/trip";
+import type { Day, Entry, Move, Place, Rate, Stop, Trip } from "../types/trip";
 import { ACTION, ICON_ACTION } from "./classes";
 import { MapLink, SiteLink, Unconfirmed } from "./Marks";
 import { MODES } from "./modes";
@@ -126,7 +126,8 @@ export function DayPlan({ trip, day, number, now, tabbed = false, mapHref }: Pro
         </ul>
       </header>
 
-      <ol className="flex flex-col">
+      {/* Re-mounted per day so the tickets rise in again when another day is opened. */}
+      <ol key={number} className="rise flex flex-col">
         {arriving && <MoveRow move={arriving} />}
         {rows.map((row) => {
           if (row.kind === "now") return <NowRow key="now" day={day} now={now} />;
@@ -269,6 +270,17 @@ function StopRow({
         )}
         {stop.note && <p className="mt-2">{stop.note}</p>}
         {stop.place && <PlaceDetails place={stop.place} rates={rates} />}
+        {stop.guide && (
+          <p className="mt-2">
+            <a
+              href={routeHref({ view: "guide", param: stop.guide })}
+              className={`${ACTION} print:hidden`}
+            >
+              <BookOpen size={14} aria-hidden className="text-ink-2" />
+              ガイドを読む
+            </a>
+          </p>
+        )}
       </div>
     </li>
   );
@@ -332,14 +344,15 @@ function NowRow({ day, now }: { day: Day; now: number }) {
       </span>
       <p className="flex items-center gap-2 text-sm font-bold text-accent">
         いま<span className="sr-only">（現地時間 {time}）</span>
-        <span aria-hidden className="h-[2px] flex-1 rounded-full bg-accent" />
+        <span aria-hidden className="now-dot relative size-[8px] shrink-0 rounded-full bg-accent" />
+        <span aria-hidden className="-ml-2 h-[2px] flex-1 rounded-full bg-accent" />
       </p>
     </li>
   );
 }
 
 function PlaceDetails({ place, rates }: { place: Place; rates: Rate[] }) {
-  const fee = typeof place.fee === "object" ? withYen(place.fee, rates) : place.fee;
+  const fee = typeof place.fee === "object" ? formatWithYen(place.fee, rates) : place.fee;
   const facts: [string, string][] = [];
   if (place.hours) facts.push(["営業時間", place.hours]);
   if (fee) facts.push(["料金", fee]);
@@ -403,10 +416,4 @@ function PlaceDetails({ place, rates }: { place: Place; rates: Rate[] }) {
       )}
     </div>
   );
-}
-
-function withYen(money: Money, rates: Rate[]) {
-  const yen = toYen(money, rates);
-  const local = formatMoney(money);
-  return yen === undefined || money.currency === "JPY" ? local : `${local}（${formatYen(yen)}）`;
 }

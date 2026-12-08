@@ -166,7 +166,7 @@ function Station({
         style={{ "--country": color } as CSSProperties}
         className={`country-ink num relative z-[1] grid size-[28px] shrink-0 place-items-center rounded-full border-2 text-sm font-bold ring-4 ring-ground lg:size-[32px] ${
           selected
-            ? "border-(--country-ink) bg-(--country-ink) text-paper"
+            ? "station-pop border-(--country-ink) bg-(--country-ink) text-paper"
             : "station-ring bg-paper text-ink group-hover:bg-mist"
         }`}
       >

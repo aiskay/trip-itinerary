@@ -26,6 +26,10 @@ export function Bookings({ trip, focus }: { trip: Trip; focus?: string }) {
     const target = document.getElementById(`booking-${focus}`);
     target?.scrollIntoView({ block: "start" });
     target?.focus({ preventScroll: true });
+    // Light the card's edge once, so the eye lands on the booking that was asked for.
+    target?.classList.remove("flash");
+    const frame = requestAnimationFrame(() => target?.classList.add("flash"));
+    return () => cancelAnimationFrame(frame);
   }, [focus]);
 
   return (

@@ -2,6 +2,16 @@
 // 便はすべて実在するが、時刻は2026年の時刻表をもとにした目安（要確認）。
 import type { LngLat, Trip } from "../../src/types/trip";
 import cusco from "./images/cusco.jpg?photo";
+import { machuPicchuRoute, uyuniTourRoute } from "./paths";
+import guideTempleOfTheSun from "./images/guide-temple-of-the-sun.jpg?photo";
+import guideIntihuatana from "./images/guide-intihuatana.jpg?photo";
+import guideThreeWindows from "./images/guide-three-windows.jpg?photo";
+import guideCondor from "./images/guide-condor.jpg?photo";
+import guideTerraces from "./images/guide-terraces.jpg?photo";
+import guideIncahuasi from "./images/guide-incahuasi.jpg?photo";
+import guideTrainCemetery from "./images/guide-train-cemetery.jpg?photo";
+import guideSaltPiles from "./images/guide-salt-piles.jpg?photo";
+import guideSaltHotel from "./images/guide-salt-hotel.jpg?photo";
 import limaPlazaMayor from "./images/lima-plaza-mayor.jpg?photo";
 import machuPicchuStation from "./images/machu-picchu-station.jpg?photo";
 import machuPicchu from "./images/machu-picchu.jpg?photo";
@@ -281,6 +291,7 @@ export default {
           time: "10:30",
           title: "ウユニ塩湖ツアーに参加",
           reservation: "uyuni-tour",
+          guide: "salar-de-uyuni",
           at: [-66.82352, -20.46317],
           note: "コルチャニ村の塩の加工場、国旗が並ぶ記念碑、塩のホテルの跡を回る。長靴はツアー会社が貸し出す。サングラスと日焼け止めは必携。",
           unconfirmed: true,
@@ -297,6 +308,7 @@ export default {
           kind: "stop",
           time: "17:30",
           title: "ウユニ塩湖で夕日を観賞",
+          guide: "salar-de-uyuni",
           place: {
             name: "ウユニ塩湖",
             mapQuery: "Salar de Uyuni",
@@ -684,6 +696,7 @@ export default {
           time: "07:00",
           title: "マチュピチュ遺跡を観光",
           reservation: "machu-picchu",
+          guide: "machu-picchu",
           place: {
             name: "マチュピチュ遺跡",
             mapQuery: "Machu Picchu",
@@ -1486,6 +1499,391 @@ export default {
     },
   ],
 
+  // ガイド: 事実は sources の資料で確かめた（2026年12月）。資料によって食い違う点は、本文でそう書いている。
+  // 料金や見学方式は変わることがあるので要確認。
+  guides: [
+    {
+      id: "machu-picchu",
+      name: "マチュピチュ遺跡",
+      area: "machu-picchu",
+      summary: "アンデス山脈の東斜面、標高2,430mの尾根に築かれたインカの都市遺跡。",
+      photo: {
+        image: machuPicchu,
+        alt: "段々畑と石造りの遺跡の奥に、尖ったワイナピチュの山がそびえる",
+        credit: "machu-picchu",
+      },
+      history: [
+        "15世紀、インカ帝国の最盛期に築かれた。ペルー政府観光局は、1450年ごろ皇帝パチャクテクの時代に建てられたとしている。2021年に米国イェール大学の研究者らが発表した放射性炭素年代測定では、1420年ごろにはすでに人が住んでいたという結果が出ており、文献から考えられてきたより20年ほど古い。",
+        "何のための場所だったかは決着していない。皇帝パチャクテクの離宮とする説が有力で、ほかに王の霊廟、行政と農業の拠点、アンデスとアマゾンを結ぶ地点とする説もある。スペインによる征服のころに使われなくなり、征服や植民地時代の記録には登場しない。",
+        "遺跡は、段々畑の続く農業区と、建物の集まる都市区に分かれ、その境を大きな排水溝が走る。都市区はおよそ8.5haで、約170棟の建物があり、多くは草ぶき屋根だった。都市区の高い側は王族の区域とされる。",
+        "見えない部分の土木が優れている。年間2,000mmほどの雨が降る急斜面に築かれ、建設の労力の約6割は地面の下の基礎と排水に使われたとする研究がある。北の斜面の湧き水を長さ約750mの石の水路で引き、都市区の16か所の水汲み場に順に流した。壁には排水のための穴が約130ある。石の壁の多くはモルタルを使わずに積まれ、1650年の地震でクスコの植民地時代の建物が倒れたときも、インカの壁は残った。",
+        "1911年、米国の探検家ハイラム・ビンガムが地元の農民の案内で到達し、世界に知られるようになった。当時もテラスでは農民が畑を耕していた。ビンガムは翌年から調査隊を送り、出土品を米国のイェール大学に持ち帰った。ペルーとの協議を経て2011年から返還が始まり、出土品はクスコのカサ・コンチャで展示されている。",
+        "1983年、文化と自然の両方の価値を持つ複合遺産として世界遺産に登録された。周りの歴史保護区は雲霧林に覆われ、メガネグマやアンデスイワドリ、数百種のランが生息する。",
+      ],
+      sights: [
+        {
+          id: "temple-of-the-sun",
+          name: "太陽の神殿（トレオン）",
+          body: "大きな岩の上に建つ、曲線を描く石積みの建物。遺跡の中でもっとも精巧な石組みとされ、神官や身分の高い人だけが入れた。窓や祭壇は、太陽が昇る方角や、すばるの方角に合わせてあるとされる（冬至と夏至のどちらに合わせたかは、資料によって説明が違う）。下の岩の洞窟は、王の墓だった可能性がある。",
+          at: [-72.54475, -13.16408],
+          photo: {
+            image: guideTempleOfTheSun,
+            alt: "大きな岩を囲むように、曲線を描く石積みの壁が立ち、壁に小さな窓が並ぶ",
+            credit: "guide-temple-of-the-sun",
+          },
+        },
+        {
+          id: "sacred-plaza",
+          name: "聖なる広場と三つの窓の神殿",
+          body: "儀式の中心だった広場で、主神殿、三つの窓の神殿、住居と倉庫を兼ねた建物が並ぶ。三つの窓の神殿は、名前のとおり、巨大な石を組んだ壁に窓が三つ開く。",
+          at: [-72.54533, -13.16359],
+          photo: {
+            image: guideThreeWindows,
+            alt: "巨大な石を組み合わせた壁に、台形の窓が三つ並ぶ。手前の段々畑を見学者が歩く",
+            credit: "guide-three-windows",
+          },
+        },
+        {
+          id: "intihuatana",
+          name: "インティワタナ",
+          body: "花崗岩を彫って作った一枚岩。名前は「太陽をつなぎとめる柱」という意味とされ、日時計や暦の役目をしていたと考えられている。2000年、ビールの広告の撮影中にクレーンが倒れ、角が欠けた。",
+          at: [-72.54568, -13.16307],
+          photo: {
+            image: guideIntihuatana,
+            alt: "四角く彫り出された石の柱の向こうに、ワイナピチュの尖った山がそびえる",
+            credit: "guide-intihuatana",
+          },
+        },
+        {
+          id: "sacred-rock",
+          name: "聖なる岩",
+          body: "高さ約3m、台座の幅約7mの一枚岩。星の観測のために置かれた可能性がある。",
+          at: [-72.5458, -13.16175],
+        },
+        {
+          id: "condor",
+          name: "コンドルの神殿",
+          body: "コンドルの形をした岩と、地下の通路からなる儀式の場。水の儀式に関わるとされ、遺跡の16の水汲み場のうち、いちばん低いものがこの神殿のために置かれている。ビンガムは牢獄と考えたが、今はこの説は支持されていない。",
+          at: [-72.54454, -13.16358],
+          photo: {
+            image: guideCondor,
+            alt: "地面の岩に彫られたコンドルの頭と、その両側に翼のように広がる石",
+            credit: "guide-condor",
+          },
+        },
+        {
+          id: "huayna-picchu",
+          name: "ワイナピチュ",
+          body: "遺跡の奥にそびえる標高2,720mの山。岩を刻んだ急な石段を登る。途中の分かれ道を進むと、洞窟の中に精巧な壁とくぼみを持つ「月の神殿」がある。登れるのは第3周遊路のワイナピチュの入場券を持つ人だけで、入山は7:00〜7:30と10:00〜10:30の2回。山頂からは13:00までに戻る。",
+          at: [-72.54599, -13.15666],
+        },
+        {
+          id: "terraces",
+          name: "段々畑（アンデネス）",
+          body: "急な斜面を切り開いた畑で、合計約4.9ha。下から石、砂利、砂の混じった土、表土の順に重ねて水はけをよくし、斜面が崩れないようにしている。降った雨の大半は地下へしみ込み、1912年の写真と比べても、ほとんど崩れていない。",
+          photo: {
+            image: guideTerraces,
+            alt: "急な斜面に石積みの段々畑が何段も重なり、上の方に草ぶき屋根の小屋が並ぶ",
+            credit: "guide-terraces",
+          },
+        },
+        {
+          id: "guardhouse",
+          name: "見張り小屋と上段の段々畑",
+          body: "遺跡の高い位置にある、草ぶき屋根で復元された小屋。まわりの段々畑から、都市区とワイナピチュを見下ろす定番の全景を撮れる。主に第1周遊路から行く（第2周遊路のルート2-A は通らない）。",
+        },
+      ],
+      routes: [
+        {
+          name: "当日の流れ（第2周遊路・ルート2-A の場合）",
+          path: machuPicchuRoute,
+          steps: [
+            {
+              text: "マチュピチュ村のバス乗り場から、バスで遺跡の入口へ。所要は25〜40分（資料によって違う）。6〜8月は乗り場に列ができる。",
+            },
+            {
+              text: "入口で入場券とパスポートの原本を見せる。入場券の時刻から30分（繁忙期は45分）を過ぎると入れない。トイレは入口の外にある。",
+              at: [-72.54328, -13.16577],
+              label: "入口",
+            },
+            {
+              text: "段々畑の間を上り、太陽の神殿を見下ろす地点へ。神殿の中には入らず、上から眺める。",
+              sight: "temple-of-the-sun",
+            },
+            { text: "聖なる広場で、主神殿と三つの窓の神殿を見る。", sight: "sacred-plaza" },
+            {
+              text: "インティワタナのピラミッドへ。頂上まで登るかどうかは、公式のルート図からは読み取れない。",
+              sight: "intihuatana",
+            },
+            { text: "聖なる岩を見る。すぐ北にワイナピチュの入山口がある。", sight: "sacred-rock" },
+            { text: "東側の居住区（十二の窓の区画、倉庫）を南へ戻り、水鏡を見る。" },
+            { text: "コンドルの神殿を見て、出口へ。", sight: "condor" },
+            {
+              text: "遺跡にいられるのは、入場から2時間30分まで。一度出ると再入場はできない。",
+              at: [-72.54328, -13.16577],
+            },
+          ],
+          note: "順番は公式のルート図（2024年）による。一方通行で、来た道は戻れない。ほかの周遊路では回る場所が違う。",
+        },
+        {
+          name: "周遊路（入場券の購入時に選ぶ）",
+          steps: [
+            {
+              text: "第1周遊路（パノラマ）: 見張り小屋のまわりの段々畑から全景を見る。市街には入らない。マチュピチュ山（入山は7:00〜7:30と9:00〜9:30）、インカ橋（往復約1時間、繁忙期のみ）、太陽の門インティプンク（往復約2時間、繁忙期のみ）へ足を延ばすルートもある。",
+            },
+            {
+              text: "第2周遊路（クラシック）: 市街の入口から石切場を通り、太陽の神殿を見下ろす地点、主神殿、三つの窓の神殿、聖なる岩、倉庫を回る。",
+            },
+            {
+              text: "第3周遊路（王族）: 太陽の神殿、インカの家、十二の窓の区画、水鏡などを、低い側から回る。ワイナピチュに登るルートもこの周遊路にある。",
+            },
+          ],
+          note: "2024年6月からの方式。周遊路ごとに細かいルートがあり、どこまで行けるかはルートによって違う。購入前に公式サイトのルート図で確かめる。",
+        },
+        {
+          name: "歩いて登る場合",
+          steps: [
+            { text: "マチュピチュ村からルイナス橋を渡ると、遺跡への登山口がある。" },
+            { text: "石段を約1時間30分登る（標高差約390m）。バスの道と何度か交わる。" },
+            { text: "遺跡の入口に着いたら、バスで来た人と同じ入口から入る。" },
+          ],
+          note: "所要時間は旅行会社などの目安。入場時刻に遅れないよう、余裕を持って出発する。",
+        },
+      ],
+      cautions: [
+        "入場にはパスポートの原本が必要。入場券は日時と名義を変更できず、原則として払い戻しもない。",
+        "40×35×20cmより大きいバッグ、食べ物、三脚、自撮り棒、杖、傘、スプレー缶は持ち込めない。雨具はレインコートにする。",
+        "ドローンの飛行、大声や口笛、石に触れたり壁に寄りかかったりすること、決められた道から外れることは禁止。違反すると返金なしで退場になる。",
+        "雨季はおおむね11〜3月で、2月がもっとも雨が多い（インカ道は2月に閉鎖される）。乾季は5〜9月。",
+        "遺跡へのバスは、2025年に運行会社の契約が切れたあと運休や混乱があった。出発前に最新の運行状況を確かめる。",
+        "2027年1月から入場料が上がると報じられている（外国人は152ソルから163ソル）。購入時の料金を公式サイトで確かめる。",
+      ],
+      sources: [
+        {
+          title: "マチュピチュ歴史保護区の公式サイト（歴史）",
+          url: "https://www.machupicchu.gob.pe/historia/",
+        },
+        {
+          title: "ペルー文化省 省令 RM 528-2023-MC（周遊路と見学時間）",
+          url: "https://machupicchu.gob.pe/wp-content/uploads/2024/05/1-8A-RM-528-2023-MC.pdf",
+        },
+        {
+          title: "マチュピチュの周遊路とルート",
+          url: "https://www.machupicchu.gob.pe/circuitos-y-rutas-de-visita/",
+        },
+        {
+          title: "入場時刻と猶予（公式、2024年5月）",
+          url: "https://www.machupicchu.gob.pe/wp-content/uploads/2024/05/HORARIOS-DE-INGRESO.pdf",
+        },
+        {
+          title: "マチュピチュでの行動規範",
+          url: "https://www.machupicchu.gob.pe/normas-de-conducta/",
+        },
+        {
+          title: "Wright & Valencia「土木技術の驚異マチュピチュ」（ペルー文化省）",
+          url: "https://www.machupicchu.gob.pe/wp-content/uploads/2022/02/11-Art.-Machu-Picchu-maravilla-de-la-ingenier%C3%ADa-civil.pdf",
+        },
+        {
+          title: "Water History: Machu Picchu（水路と水汲み場）",
+          url: "https://waterhistory.org/histories/machu",
+        },
+        {
+          title: "ペルー政府観光局（マチュピチュ）",
+          url: "https://www.peru.travel/en/attractions/machu-picchu",
+        },
+        {
+          title: "Yale News: マチュピチュは考えられていたより古い（2021年）",
+          url: "https://news.yale.edu/2021/08/04/machu-picchu-older-expected-study-reveals",
+        },
+        {
+          title: "Yale News: 出土品のペルーへの返還（2015年）",
+          url: "https://news.yale.edu/2015/06/04/peru-yale-partnership-future-machu-picchu-artifacts",
+        },
+        {
+          title: "Archaeology: インティワタナの損傷（2000年）",
+          url: "https://archive.archaeology.org/0011/newsbriefs/inka.html",
+        },
+      ],
+      unconfirmed: true,
+    },
+    {
+      id: "salar-de-uyuni",
+      name: "ウユニ塩湖",
+      area: "uyuni",
+      summary: "ボリビア南西部の高原に広がる、面積約1万km²の世界最大の塩原。",
+      photo: {
+        image: salarMirror,
+        alt: "薄く水が張った塩湖に青空と雲が映り、空と地面の境目が分からない",
+        credit: "salar-mirror",
+      },
+      history: [
+        "アンデス山脈の高原アルティプラノ、標高約3,656mに広がる世界最大の塩原。面積は約1万km²で、岐阜県とほぼ同じ広さがある（推定には8,000〜12,000km²の幅がある）。",
+        "この高原には、大きな湖がいくつも生まれては消えた。もっとも大きかったのはタウカ湖で、深さは140mほどあったとされる。約1万8000〜1万4000年前の湖とする研究と、もっと新しいとする研究がある。湖の水が蒸発して塩が残り、今の塩原になった。塩の層の下には塩水がたまっている。",
+        "塩原全体の高低差は1m未満といわれるほど平らで、人工衛星の観測機器の校正にも使われている。雨はほとんど1月前後の夏に降り、4〜11月はほとんど降らない。夜は一年を通して氷点下になることがある。",
+        "ウユニの町は1889年、鉱山から太平洋岸へ鉱物を運ぶ鉄道の拠点として生まれた。塩原の入口のコルチャニ村では、今も塩を切り出して乾かし、売っている。",
+        "地下の塩水には、世界有数の量のリチウムが含まれる。国営企業が中国やロシアの企業と開発の契約を結んだが、2025年に裁判所が契約の停止を命じるなど、先行きは定まっていない。",
+        "世界遺産ではないが、国際地質科学連合の地質遺産に選ばれている。",
+      ],
+      sights: [
+        {
+          id: "train-cemetery",
+          name: "列車の墓場",
+          body: "ウユニの町から約3km。19世紀末に英国の技師が敷いた鉄道を走った機関車や貨車が、鉱業が衰えた1940年代以降、荒野にそのまま並ぶ。さびた車体に登って写真を撮れる。",
+          at: [-66.83702, -20.48082],
+          photo: {
+            image: guideTrainCemetery,
+            alt: "荒野の線路の上に、赤くさびた蒸気機関車が何両も連なって置かれている",
+            credit: "guide-train-cemetery",
+          },
+        },
+        {
+          id: "colchani",
+          name: "コルチャニ村",
+          body: "塩原の入口にある、塩を加工する村。塩原から切り出した塩の塊を屋外に積んで日に当てて乾かし、粉にひく。塩で作った置物や工芸品も売られている。",
+          at: [-66.93782, -20.30061],
+          photo: {
+            image: guideSaltPiles,
+            alt: "作業場に積まれた白い塩の山に、スコップが刺さり、横に塩を載せた一輪車がある",
+            credit: "guide-salt-piles",
+          },
+        },
+        {
+          id: "salt-hotel",
+          name: "塩のホテルの跡と旗の広場",
+          body: "塩原の上に、塩のブロックで建てたプラヤ・ブランカのホテルの跡がある。今は泊まれないが、中の塩の彫刻を見学できる。外には各国の旗が並ぶ広場と、ダカール・ラリーの記念碑がある。ダカール・ラリーは2015〜2018年にこの塩原を通った。",
+          at: [-67.04709, -20.33016],
+          photo: {
+            image: guideSaltHotel,
+            alt: "真っ白な塩原の上に、各国の旗が並ぶ台と、塩のブロックで建てた平屋の建物がある",
+            credit: "guide-salt-hotel",
+          },
+        },
+        {
+          id: "hexagons",
+          name: "六角形の模様",
+          body: "乾いた時期の湖面には、塩の結晶が盛り上がってできた六角形の模様が地平線まで続く。塩原の下の地下水がゆっくり対流してできるという研究が、2023年に発表された。",
+          photo: {
+            image: salarHexagons,
+            alt: "乾いた塩湖の表面に、塩の盛り上がりが六角形の模様をつくって続いている",
+            credit: "salar-hexagons",
+          },
+        },
+        {
+          id: "mirror",
+          name: "鏡張りの湖面",
+          body: "雨季に雨水がごく薄く張ると、風が吹いても波が立たず、湖面が空を映す鏡になる。2025年の研究で現地で測った水深は約1.8cmだった。見られる時期は12〜4月が中心だが、年や場所によって差が大きく、保証はない。",
+        },
+        {
+          id: "incahuasi",
+          name: "インカワシ島",
+          body: "塩原の中ほどにある、古い火山の頂。岩はサンゴのような化石や藻の堆積物に覆われ、大きいものは高さ10mを超える柱サボテンが生える。サボテンは1年に1cmほどしか伸びないとされる。頂上までは遊歩道で約15分。入場料（Bs30ほど）がかかる。雨季に冠水すると行けない。",
+          at: [-67.62556, -20.2426],
+          photo: {
+            image: guideIncahuasi,
+            alt: "岩場に何本もの柱サボテンが立ち、その先に白い塩原が地平線まで広がる",
+            credit: "guide-incahuasi",
+          },
+        },
+      ],
+      routes: [
+        {
+          name: "日帰りツアー（この旅程の場合）",
+          path: uyuniTourRoute,
+          steps: [
+            {
+              text: "前日の午後、ウユニの町からタクシーで列車の墓場へ（約15分）。",
+              sight: "train-cemetery",
+            },
+            {
+              text: "当日10:30、ウユニの町でツアー会社の車に乗る。",
+              at: [-66.82399, -20.46277],
+              label: "ウユニの町",
+            },
+            { text: "コルチャニ村で、塩の加工場と土産物の店を見る。", sight: "colchani" },
+            { text: "塩原に入り、塩のホテルの跡と旗の広場を見て回る。", sight: "salt-hotel" },
+            {
+              text: "塩原の上で、ツアー会社が用意した昼食を食べる。乾いた場所では六角形の模様の上を歩ける。",
+              sight: "hexagons",
+            },
+            { text: "水が残っている場所へ移り、鏡張りの湖面で夕日を待つ。", sight: "mirror" },
+            { text: "日没後、星空を眺めてから町に戻る。", at: [-66.82399, -20.46277] },
+          ],
+          note: "回る場所と順番はツアー会社によって違う。インカワシ島まで行く日帰りツアー（10:30〜20:00ごろ）もある。",
+        },
+        {
+          name: "ほかのツアー",
+          steps: [
+            {
+              text: "日の出・夕日のツアー: 鏡張りの湖面や夕焼けの時間だけを狙う。車1台でBs130ほど（2024年の目安）。",
+            },
+            {
+              text: "インカワシ島まで行く日帰り: 塩原の中ほどまで進み、島を歩く。Bs200ほど（同）。",
+            },
+            {
+              text: "2泊3日のツアー: 塩原から南へ、赤い湖ラグナ・コロラダ、間欠泉ソル・デ・マニャーナ、ラグナ・ベルデへ。Bs800〜1,000ほど（同）。標高約5,000mの地点を通り、約4,200mに泊まる。",
+            },
+          ],
+        },
+      ],
+      cautions: [
+        "鏡張りになるのは雨季（12〜4月ごろ）が中心で、年や場所によって差が大きく、保証はない。4月下旬は乾いていることもある。",
+        "夜は一年中、氷点下まで冷える。昼は風が強い。重ね着できる服と、飛ばされにくい帽子を持つ。",
+        "日差しと照り返しが強い。サングラス、日焼け止め、リップクリームを忘れない。水は1日2L以上飲む。",
+        "塩水に濡れると靴が傷む。長靴の貸し出しの有無はツアー会社に確かめ、濡れてもよいサンダルなども持つ。",
+        "ウユニの町の ATM は現金が切れることがあり、塩原に銀行はない。入場料は現金で払うので、ボリビアーノを多めに用意する。",
+        "標高が高い。高地では、寝る場所の標高を1日500mまでしか上げず、着いてから48時間は飲酒を避ける（米国疾病予防管理センターの目安）。",
+        "ツアー車の事故が起きている。車の整備や運転手の評判を確かめて、ツアー会社を選ぶ。",
+      ],
+      sources: [
+        {
+          title: "NASA Earth Observatory: A Salt Bath in Bolivia",
+          url: "https://science.nasa.gov/earth/earth-observatory/a-salt-bath-in-bolivia-149502",
+        },
+        {
+          title: "ギネス世界記録: 最大の塩原",
+          url: "https://www.guinnessworldrecords.com/world-records/82679-largest-salt-flat",
+        },
+        {
+          title: "国際地質科学連合（IUGS）地質遺産: ウユニ塩湖",
+          url: "https://iugs-geoheritage.org/geoheritage_sites/uyuni-salt-flat/",
+        },
+        {
+          title: "Placzek ほか（2006）: アルティプラノの古代湖の年代",
+          url: "https://experts.arizona.edu/en/publications/geochronology-and-stratigraphy-of-late-pleistocene-lake-cycles-on/",
+        },
+        {
+          title: "塩の六角形の成り立ち（Physical Review X, 2023年）",
+          url: "https://eprints.soton.ac.uk/475402/",
+        },
+        {
+          title: "Wikipedia: Salar de Uyuni（列車の墓場、気候、塩の生産）",
+          url: "https://en.wikipedia.org/wiki/Salar_de_Uyuni",
+        },
+        {
+          title: "Lonely Planet: インカワシ島",
+          url: "https://www.lonelyplanet.com/points-of-interest/isla-incahuasi/1134482",
+        },
+        {
+          title: "Lonely Planet: 塩のホテルの跡（プラヤ・ブランカ）",
+          url: "https://www.lonelyplanet.com/points-of-interest/playa-blanca-salt-hotel/1529827",
+        },
+        {
+          title: "Wikivoyage: Salar de Uyuni（ツアーと持ち物）",
+          url: "https://en.wikivoyage.org/wiki/Salar_de_Uyuni",
+        },
+        {
+          title: "mining.com: ボリビアのリチウム開発（2024年）",
+          url: "https://www.mining.com/web/bolivia-says-chinas-cbc-to-invest-1-billion-in-lithium-plants/",
+        },
+        {
+          title: "CDC: 高地への旅行と高山病",
+          url: "https://www.cdc.gov/yellow-book/hcp/environmental-hazards-risks/high-altitude-travel-and-altitude-illness.html",
+        },
+      ],
+      unconfirmed: true,
+    },
+  ],
+
   budget: {
     asOf: "2026-12-01",
     rates: [
@@ -1615,6 +2013,90 @@ export default {
       license: "CC0 1.0",
       licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
       source: "https://commons.wikimedia.org/wiki/File:Town_of_Ollantaytambo.jpg",
+    },
+    {
+      id: "guide-temple-of-the-sun",
+      title: "Machu Picchu Torreón.jpg",
+      author: "Hans Brian Brandsberg Berg",
+      license: "CC BY 2.0",
+      licenseUrl: "https://creativecommons.org/licenses/by/2.0/",
+      source: "https://commons.wikimedia.org/wiki/File:Machu_Picchu_Torre%C3%B3n.jpg",
+      changes: "切り抜き",
+    },
+    {
+      id: "guide-intihuatana",
+      title: "Peru - Machu Picchu 123 - Intihuatana (7181950605).jpg",
+      author: "McKay Savage from London, UK",
+      license: "CC BY 2.0",
+      licenseUrl: "https://creativecommons.org/licenses/by/2.0/",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Peru_-_Machu_Picchu_123_-_Intihuatana_(7181950605).jpg",
+      changes: "切り抜き",
+    },
+    {
+      id: "guide-three-windows",
+      title: "Temple of Three Windows, Machu Picchu, Peru.jpg",
+      author: "flowcomm",
+      license: "CC BY 2.0",
+      licenseUrl: "https://creativecommons.org/licenses/by/2.0/",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Temple_of_Three_Windows,_Machu_Picchu,_Peru.jpg",
+      changes: "切り抜き",
+    },
+    {
+      id: "guide-condor",
+      title: "Temple of the Condor in Machu Picchu, Peru (4875655661).jpg",
+      author: "David Berkowitz from New York, NY, USA",
+      license: "CC BY 2.0",
+      licenseUrl: "https://creativecommons.org/licenses/by/2.0/",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Temple_of_the_Condor_in_Machu_Picchu,_Peru_(4875655661).jpg",
+      changes: "切り抜き",
+    },
+    {
+      id: "guide-terraces",
+      title: "Andenes at Machu Picchu (cropped).jpg",
+      author: "F Delventhal",
+      license: "CC BY 2.0",
+      licenseUrl: "https://creativecommons.org/licenses/by/2.0/",
+      source: "https://commons.wikimedia.org/wiki/File:Andenes_at_Machu_Picchu_(cropped).jpg",
+      changes: "切り抜き",
+    },
+    {
+      id: "guide-incahuasi",
+      title: "Salar de Uyuni - kaktusy na Isla Incahuasi - panoramio (1).jpg",
+      author: "Pavel Špindler",
+      license: "CC BY 3.0",
+      licenseUrl: "https://creativecommons.org/licenses/by/3.0/",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Salar_de_Uyuni_-_kaktusy_na_Isla_Incahuasi_-_panoramio_(1).jpg",
+      changes: "切り抜き",
+    },
+    {
+      id: "guide-train-cemetery",
+      title: "Train Grave Yard, Uyni, Bolivia.jpg",
+      author: "nwhitford",
+      license: "CC BY 2.0",
+      licenseUrl: "https://creativecommons.org/licenses/by/2.0/",
+      source: "https://commons.wikimedia.org/wiki/File:Train_Grave_Yard,_Uyni,_Bolivia.jpg",
+      changes: "切り抜き",
+    },
+    {
+      id: "guide-salt-piles",
+      title: "Salar de Uyuni.jpg",
+      author: "Lion Hirth",
+      license: "パブリックドメイン",
+      source: "https://commons.wikimedia.org/wiki/File:Salar_de_Uyuni.jpg",
+      changes: "切り抜き",
+    },
+    {
+      id: "guide-salt-hotel",
+      title: "Hotel de Sal, Salar de Uyuni.jpg",
+      author: "Nico Kaiser",
+      license: "CC BY 2.0",
+      licenseUrl: "https://creativecommons.org/licenses/by/2.0/",
+      source: "https://commons.wikimedia.org/wiki/File:Hotel_de_Sal,_Salar_de_Uyuni.jpg",
+      changes: "切り抜き",
     },
   ],
 } satisfies Trip;

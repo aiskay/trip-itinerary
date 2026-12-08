@@ -45,3 +45,10 @@ export function toYen({ amount, currency }: Money, rates: Rate[]) {
 export function formatYen(yen: number) {
   return `約${number.format(Math.round(yen / 10) * 10)}円`;
 }
+
+/** "S/152（約6,080円）", or the local amount alone when there is no rate (or it is already yen). */
+export function formatWithYen(money: Money, rates: Rate[]) {
+  const yen = toYen(money, rates);
+  const local = formatMoney(money);
+  return yen === undefined || money.currency === "JPY" ? local : `${local}（${formatYen(yen)}）`;
+}

@@ -80,6 +80,8 @@ export type Stop = Checkable & {
   stay?: string;
   /** Id of a `Reservation` (an entry ticket, a tour, a train, a table). Links to the bookings view. */
   reservation?: string;
+  /** Id of a `Guide` about the place visited here. Shows a "ガイド" link on the stop. */
+  guide?: string;
   /**
    * Map position for a stop with no place of its own (a station, a meeting point).
    * Stops linked to a place, stay or flight take the position from there.
@@ -216,6 +218,70 @@ export type MapArea = {
   bounds: [LngLat, LngLat];
 };
 
+/** A source a guide's facts were checked against. */
+export type Source = { title: string; url: string };
+
+export type GuideSight = {
+  /** Referenced by `GuideStep.sight`. */
+  id: string;
+  name: string;
+  body: string;
+  photo?: Photo;
+  /** Position on the guide's map. */
+  at?: LngLat;
+};
+
+export type GuideStep = {
+  text: string;
+  /** Id of the sight this step reaches: the step shows the sight's number. */
+  sight?: string;
+  /** Position of a step that is not a sight (a bus stop, the entrance). Drawn as a small dot. */
+  at?: LngLat;
+  /** Name of that position on the map, e.g. "入口". */
+  label?: string;
+};
+
+/**
+ * A longer read about one place or facility: its background and history, what to see and how
+ * to go round it. Opened from the stops that link to it (`Stop.guide`) and from the guide list.
+ * Hours, fees and altitude are not repeated here: they come from the linked stop's `place`.
+ */
+export type Guide = Checkable & {
+  /** Used in the URL: #guide/<id>. */
+  id: string;
+  name: string;
+  /** Id of a `MapArea`. Guides are listed under their area, in travel order. */
+  area: string;
+  /** One sentence for the list: what the place is. */
+  summary: string;
+  photo?: Photo;
+  /** Background and history, one paragraph per entry. */
+  history: string[];
+  /**
+   * What to see, in the order the route passes them. Each is numbered; the same number marks
+   * it on the guide's map and on the route steps that reach it.
+   */
+  sights: GuideSight[];
+  /**
+   * How to go round it: one or more routes, each a sequence of steps. The first route whose
+   * steps have positions is drawn on the guide's map.
+   */
+  routes: {
+    name: string;
+    steps: GuideStep[];
+    /**
+     * The way along the actual paths and roads, for the map. Without it the map joins the
+     * step positions with straight lines.
+     */
+    path?: LngLat[];
+    note?: string;
+  }[];
+  /** Things to watch out for (altitude, rules, what to bring). */
+  cautions?: string[];
+  /** Where the facts were checked. At least one; shown at the end of the guide. */
+  sources: Source[];
+};
+
 export type Note = {
   title: string;
   body: string;
@@ -242,6 +308,8 @@ export type Trip = {
   stays: Stay[];
   /** Entry tickets, tours, trains and tables booked ahead. Listed after the hotels. */
   reservations?: Reservation[];
+  /** Longer reads about the places visited (#guide). Linked from stops by `Stop.guide`. */
+  guides?: Guide[];
   /** Airport positions by IATA code, so flight stops can be drawn on the map. */
   airports?: Record<string, LngLat>;
   /** A note that applies to every flight (e.g. where the times come from). Shown once above the tickets. */

@@ -23,25 +23,11 @@ import { useMedia } from "../../lib/media";
 import { formatDate } from "../../lib/time";
 import type { LngLat, Trip } from "../../types/trip";
 import "./map.css";
+import { LOCALE, supportsWebGL } from "./shared";
 import { baseStyle } from "./style";
 
 // The worker is bundled as a separate file next to the app (no CDN).
 setWorkerUrl(workerUrl);
-
-const LOCALE: Record<string, string> = {
-  "Map.Title": "地図",
-  "NavigationControl.ZoomIn": "拡大",
-  "NavigationControl.ZoomOut": "縮小",
-  "NavigationControl.ResetBearing": "北を上にする",
-  "GeolocateControl.FindMyLocation": "現在地を表示",
-  "GeolocateControl.LocationNotAvailable": "現在地を取得できない",
-  "AttributionControl.ToggleAttribution": "地図の出典を表示",
-  "AttributionControl.MapFeedback": "地図の誤りを報告",
-  "Popup.Close": "閉じる",
-  "CooperativeGesturesHandler.WindowsHelpText": "Ctrl キーを押しながらスクロールで拡大縮小",
-  "CooperativeGesturesHandler.MacHelpText": "⌘ キーを押しながらスクロールで拡大縮小",
-  "CooperativeGesturesHandler.MobileHelpText": "2 本の指で地図を動かす",
-};
 
 const GROUND = ["car", "taxi", "bus", "train", "cablecar", "boat"];
 const KIND_RANK = { airport: 0, stay: 1, sight: 2, stop: 3 };
@@ -269,15 +255,6 @@ function ThemedMap({
       )}
     </div>
   );
-}
-
-/** MapLibre needs WebGL 2. Without it the page shows a note instead of a blank box. */
-function supportsWebGL() {
-  try {
-    return document.createElement("canvas").getContext("webgl2") !== null;
-  } catch {
-    return false;
-  }
 }
 
 /**

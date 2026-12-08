@@ -1,11 +1,20 @@
-import { CalendarDays, Info, Map as MapIcon, Ticket, type LucideIcon } from "lucide-react";
+import {
+  BookOpen,
+  CalendarDays,
+  Info,
+  Map as MapIcon,
+  Ticket,
+  type LucideIcon,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import type { View } from "../lib/route";
 
 const ITEMS: { view: View; label: string; icon: LucideIcon }[] = [
+  // 旅程・地図・予約・ガイド・情報。スマートフォンでは 5 つを並べるため、アイコンの下に文字を置く。
   { view: "plan", label: "旅程", icon: CalendarDays },
   { view: "map", label: "地図", icon: MapIcon },
   { view: "bookings", label: "予約", icon: Ticket },
+  { view: "guide", label: "ガイド", icon: BookOpen },
   { view: "info", label: "情報", icon: Info },
 ];
 
@@ -24,17 +33,26 @@ type Props = {
 export function ViewNav({ current, planHref, variant }: Props) {
   const float = variant === "float";
   const tucked = useTuckOnScroll(float);
+  const index = ITEMS.findIndex((item) => item.view === current);
   return (
     <nav
       aria-label="画面の切り替え"
       data-print="hide"
       className={
         float
-          ? `nav-float fixed inset-x-3 z-30 mx-auto max-w-[480px] rounded-xl bg-paper p-1 shadow-float lg:hidden ${tucked ? "is-tucked" : ""}`
+          ? `nav-float fixed inset-x-3 z-30 mx-auto max-w-[480px] rounded-xl bg-bar p-1 shadow-float lg:hidden ${tucked ? "is-tucked" : ""}`
           : "hidden lg:block"
       }
     >
-      <ul className={float ? "grid grid-cols-4" : "flex gap-1"}>
+      <ul className={float ? "relative grid grid-cols-5" : "flex gap-1"}>
+        {/* The pill slides to the chosen view instead of jumping there. */}
+        {float && index >= 0 && (
+          <li
+            aria-hidden
+            className="absolute inset-y-0 left-0 w-1/5 rounded-lg bg-bar-pill transition-transform duration-300 ease-out"
+            style={{ transform: `translateX(${index * 100}%)` }}
+          />
+        )}
         {ITEMS.map(({ view, label, icon: Icon }) => {
           const active = view === current;
           const href = view === "plan" ? planHref : `#${view}`;
@@ -45,8 +63,8 @@ export function ViewNav({ current, planHref, variant }: Props) {
                 aria-current={active ? "page" : undefined}
                 className={
                   float
-                    ? `flex min-h-[56px] items-center justify-center gap-2 rounded-lg text-sm font-bold ${
-                        active ? "bg-ink text-paper" : "text-ink-2 hover:text-ink"
+                    ? `relative flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-lg text-xs leading-none font-bold transition-colors duration-300 focus-visible:outline-bar-pill ${
+                        active ? "text-on-bar-pill" : "text-on-bar hover:text-bar-pill"
                       }`
                     : `flex min-h-tap items-center gap-2 rounded-full px-4 text-sm font-bold ${
                         active ? "bg-ink text-paper" : "text-ink-2 hover:bg-mist hover:text-ink"
