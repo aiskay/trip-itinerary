@@ -1,6 +1,6 @@
 // サンプル: 架空の旅程。宿・料金・レートは説明用の値で、事実ではない。
 // 便はすべて実在するが、時刻は2026年の時刻表をもとにした目安（要確認）。
-import type { LngLat, Trip } from "../../src/types/trip";
+import type { LngLat, Trip } from "@shiori/types/trip";
 import cusco from "./images/cusco.jpg?photo";
 import { machuPicchuRoute, uyuniTourRoute } from "./paths";
 import guideTempleOfTheSun from "./images/guide-temple-of-the-sun.jpg?photo";

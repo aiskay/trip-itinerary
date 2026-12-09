@@ -57,6 +57,10 @@ playwright-cli -s=review close
 
 ## 5. 記録する
 
-`docs/design-log.md` の先頭に、日付・対象・周ごとの「問題 → 直し方」の表と、次の旅へのメモを足す。
+日付・対象・周ごとの「問題 → 直し方」の表と、次の旅へのメモを、記録の先頭に足す。記録先は旅の置き場所で決まる。
+
+- 実際の旅（`trips/<repo>/<slug>/`、Private）: その旅のリポジトリの `trips/<repo>/design-log.md`。旅の名前・場所・日程が入るため、公開する `docs/design-log.md` には書かない。
+- どの旅にも当てはまること（UI の直し、データの書き方、レビューの手順の教訓）: `docs/design-log.md` にも、旅の名前を出さずに書く。
+- `trips/examples/` の架空の旅や UI だけのレビュー: `docs/design-log.md`。
 
 最終報告には、検証した幅と状態、直したこと、残った課題、検証していないこと（実機、Drop 上での表示など）を書く。

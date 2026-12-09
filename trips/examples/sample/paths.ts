@@ -2,7 +2,7 @@
 // OpenStreetMap の道（© OpenStreetMap contributors, ODbL）から、FOSSGIS の経路検索
 // （routing.openstreetmap.de、徒歩と車）で各地点を順につないで作り、点を間引いた。
 // 実行時には検索しない。地点を変えたら作り直す。
-import type { LngLat } from "../../src/types/trip";
+import type { LngLat } from "@shiori/types/trip";
 
 /** マチュピチュ遺跡: 入口 → 太陽の神殿 → 聖なる広場 → インティワタナ → 聖なる岩 → コンドルの神殿 → 出口（徒歩、約1.4km） */
 export const machuPicchuRoute: LngLat[] = [

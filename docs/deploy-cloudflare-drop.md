@@ -1,4 +1,8 @@
-# Cloudflare Drop で公開する
+# Cloudflare で公開する（Drop と Workers）
+
+実際の旅は、旅のリポジトリの CI が Workers に自動で公開する（下の「GitHub から自動で公開する」）。Drop は、静的ファイルだけを試しに出すときに使う。
+
+## Cloudflare Drop
 
 [Cloudflare Drop](https://www.cloudflare.com/drop/) は、静的サイトのフォルダ（または ZIP）をブラウザにドラッグするだけで、`workers.dev` の URL に公開できるサービス（2026 年 7 月開始）。
 
@@ -66,14 +70,15 @@ Service Worker は、次にページを開いたときに新しい版を取得�
 
 情報の画面の「費用」を同行者全員で共有するには、Drop ではなく Workers として公開する。静的ファイルはそのまま配信し、`/api/costs` だけを `worker/index.ts` が受けて、Durable Object（`CostStore`）に保存する。Drop で公開した場合は、費用は各端末に保存される（壊れはしない）。
 
-- `wrangler.jsonc` の `name` と `assets.directory` を旅に合わせる（例: `shiori-uyuni`、`./dist/uyuni`）。
-- サインインしていなければ `--temporary` で一時公開できる（2026-12-08 に確認。Durable Object も使えた）。60 分以内に Claim しないと消える。サインイン済みなら `--temporary` を付けない。
+- 全部の旅に共通の設定（`main`、Durable Object、migrations）は `wrangler.jsonc`、旅ごとの設定は `trips/<repo>/<slug>/deploy.jsonc` に書く。`vp run deploy <slug>` が 2 つを重ねて `.wrangler/deploy/<slug>.json` に書き出し、build・check-dist のあとで公開する。`wrangler.jsonc` の `name` を旅ごとに書き換えることはしない。
+- ふだんは下の「GitHub から自動で公開する」を使う。手元から公開するときは `wrangler login`（または `CLOUDFLARE_API_TOKEN`）でサインインしてから実行する。
 
 ```bash
-vp run build <slug>
-vp run check-dist <slug>
-vp dlx wrangler@latest deploy --temporary     # wrangler.jsonc を読む
+vp run deploy <slug> --dry-run   # 書き出した設定と、wrangler の確認だけ（公開しない）
+vp run deploy <slug>
 ```
+
+- サインインせずに一時公開するときだけ、`vp run build <slug>` と `vp run check-dist <slug>` のあとで `vp dlx wrangler@latest deploy --config .wrangler/deploy/<slug>.json --temporary` を使う（`--dry-run` で先に書き出しておく）。2026-12-08 に確認した時点では Durable Object も使えた。60 分以内に Claim しないと消える。
 
 手元で確かめる（Durable Object は手元に作られる。本番のデータには触れない）:
 
@@ -86,13 +91,60 @@ vp dlx wrangler@latest dev --port 8787        # http://localhost:8787/#info
 - 最初は KV に置いたが、KV は書いた直後の読み出しでも古い値を返すことがあり（最大 60 秒）、続けて編集すると前の編集が消えた。Durable Object は 1 か所で順に処理するので、続けて・同時に編集しても消えない（手元で 15 件、公開先で 3 件の連続編集を確かめた）。
 - ほかの人の変更は、ページを開き直したとき・画面に戻ったとき・通信が戻ったときに読み直す。
 
+## GitHub から自動で公開する
+
+旅のリポジトリ（`aiskay/trip-<名前>`、Private）の CI（`.github/workflows/deploy.yml`、雛形は `trips/examples/`）が、変更のたびに確かめ、main への変更なら公開する。
+
+- PR と main 以外のブランチ: `vp run typecheck` と、旅ごとの `vp run build`・`vp run check-dist` だけ。
+- main への push（GitHub の画面で直接 commit したときも含む）と、Actions の「Run workflow」: 確かめたあと、`deploy.jsonc` のある旅ごとに `vp run deploy <slug>` を実行する。
+- しおりの本体（このリポジトリ）を直したときは、旅のリポジトリが自動では動かない。旅のリポジトリの「Actions」→「しおりの確認と公開」→「Run workflow」で公開し直す。
+- `CLOUDFLARE_API_TOKEN` か `CLOUDFLARE_ACCOUNT_ID` が未登録のあいだは、公開を飛ばしてその旨をログに出す（失敗にはしない）。
+
+### Cloudflare 側の準備（ユーザーが行う）
+
+1. アカウントを作る（Free プランでよい）。2 段階認証を有効にする。
+2. Workers & Pages を開き、`<サブドメイン>.workers.dev` の名前を決める。しおりの URL（`<Worker の名前>.<サブドメイン>.workers.dev`）に出るので、本名などは避ける。
+3. アカウント ID を控える（秘密ではない）。
+4. My Profile → API Tokens → Create Token で、テンプレート「Edit Cloudflare Workers」から作る。Account Resources は自分のアカウントだけにする。Client IP Address Filtering は空にする（GitHub Actions の IP は毎回変わる）。表示されたトークンは一度しか出ない。
+
+### GitHub 側の登録（ユーザーが行う）
+
+```bash
+gh secret set CLOUDFLARE_API_TOKEN -R aiskay/trip-<名前>      # トークンは入力欄に貼る
+gh variable set CLOUDFLARE_ACCOUNT_ID -R aiskay/trip-<名前> --body "<アカウント ID>"
+```
+
+- 同行者は workflow を書き換えられるので、トークンは Workers の権限だけにし、Access などの権限は付けない。
+
+### deploy.jsonc
+
+公開する旅のフォルダ（`trips/<repo>/<slug>/deploy.jsonc`）に置く。書けるのは次のキーだけで、ほかのキーがあると `vp run deploy` が止まる。
+
+```jsonc
+{
+  // Worker の名前（半角英小文字・数字・ハイフン）。変えると別の Worker になり、共有した費用を引き継がない
+  "name": "shiori-<slug>",
+  // true: <name>.<サブドメイン>.workers.dev で公開する。false: その URL を閉じる
+  "workers_dev": true,
+  // 独自ドメインにつなぐときだけ（wrangler の routes と同じ書き方）
+  // "routes": [{ "pattern": "shiori.example.com", "custom_domain": true }],
+  // Cloudflare Access を設定したら書く（秘密ではない）。下の「バウチャー・QR を共有する」
+  "vars": { "ACCESS_TEAM_DOMAIN": "", "ACCESS_AUD": "" },
+}
+```
+
+- 版ごとのプレビュー URL（`<版>-<name>.<サブドメイン>.workers.dev`）は `workers_dev` とは別の設定（`preview_urls`）なので、`vp run deploy` が常に `false` にする（main の版だけを公開し、閉じたつもりの URL が別に残らないようにするため）。
+- 公開をやめるときは `workers_dev` を `false` にして main に入れる。Worker と Durable Object のデータは残る。消すときは、ダッシュボードか `wrangler delete` でユーザーが行う。
+- 誰が見られるか（Cloudflare Access）は、このファイルでは決めない。ダッシュボードで旅ごとに 1 回設定し、AUD などをここに書く（ユーザーの選択。CI のトークンに Access の権限を持たせないため）。
+- Access を付けないと、URL を知っている人は誰でもしおりを開け、費用も書き換えられる。
+
 ## バウチャー・QR を共有する（Cloudflare Access が必須）
 
 バウチャーや QR は見せれば使えてしまうので、Worker は Cloudflare Access のサインイン（`Cf-Access-Jwt-Assertion` の JWT）を署名・宛先・期限まで確かめたときだけ返す。Access を設定していない公開先では 403 を返し、画面は各端末への保存に切り替わる。
 
 1. 一時公開なら、先に Claim して自分のアカウントにする（Access の設定にはアカウントが要る）。
 2. ダッシュボードで Worker を開き、workers.dev の経路に Cloudflare Access を有効にする。許可するのは同行者のメールアドレスだけにする。
-3. 表示されたチームのドメイン（`https://<team>.cloudflareaccess.com`）とアプリの AUD を、`wrangler.jsonc` の `vars` の `ACCESS_TEAM_DOMAIN` と `ACCESS_AUD` に書いて、もう一度 deploy する（どちらも秘密ではない）。
+3. 表示されたチームのドメイン（`https://<team>.cloudflareaccess.com`）とアプリの AUD を、旅の `deploy.jsonc` の `vars` の `ACCESS_TEAM_DOMAIN` と `ACCESS_AUD` に書いて、main に入れる（CI が公開し直す。どちらも秘密ではない）。
 4. 情報が「バウチャー・QR は同行者全員で共有」に変わったことを、予約の画面の上の説明で確かめる。
 
 - Access を外すと、Worker は 403 を返すようになり、共有のバウチャーは見えなくなる（消えはしない）。

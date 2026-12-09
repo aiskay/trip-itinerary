@@ -1,5 +1,5 @@
 /**
- * The data model of one trip (trips/<slug>/trip.ts). UI components only read this shape.
+ * The data model of one trip (trips/<repo>/<slug>/trip.ts). UI components only read this shape.
  * Field rules (privacy, unconfirmed info, time zones) are in docs/content-and-data.md.
  */
 

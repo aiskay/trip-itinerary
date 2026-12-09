@@ -1,7 +1,7 @@
 /*
  * Design tokens shared by every trip. See docs/design-system.md.
  * Tailwind's default palette and scales are reset, so only these values exist as utilities.
- * Per-trip colors come from trips/<slug>/theme.css (--trip-*), never from components.
+ * Per-trip colors come from trips/<repo>/<slug>/theme.css (--trip-*), never from components.
  */
 @theme {
   --color-*: initial;

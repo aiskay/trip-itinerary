@@ -8,6 +8,8 @@
     "build": "node scripts/trip.mjs build",
     "preview": "node scripts/trip.mjs preview",
     "check-dist": "node scripts/check-dist.mjs",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit",
+    "deploy": "node scripts/deploy.mjs",
     "contrast": "node scripts/contrast.mjs",
     "e2e": "node scripts/trip.mjs e2e"
   },

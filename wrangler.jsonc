@@ -1,5 +1,7 @@
-// 費用を全員で共有する公開（Workers + Durable Object）の設定。Drop で公開するときは使わない。
-// 旅ごとに name と assets.directory を変える（docs/deploy-cloudflare-drop.md「費用を全員で共有する」）。
+// 費用を全員で共有する公開（Workers + Durable Object）の、全部の旅に共通の設定。Drop で公開するときは使わない。
+// 旅ごとの name・workers_dev・routes・vars は trips/<repo>/<slug>/deploy.jsonc に書き、
+// `vp run deploy <slug>` がこのファイルと重ねて公開する（docs/deploy-cloudflare-drop.md「GitHub から自動で公開する」）。
+// ここの name と assets.directory は、手元で sample を `wrangler dev` するときだけ使う。
 {
   "name": "shiori-sample",
   "main": "worker/index.ts",
@@ -21,7 +23,7 @@
     { "tag": "v1", "new_sqlite_classes": ["CostStore"] },
     { "tag": "v2", "new_sqlite_classes": ["VoucherStore"] },
   ],
-  // Cloudflare Access を設定したら、チームのドメインとアプリの AUD を書く（秘密ではない）。
+  // Cloudflare Access のチームのドメインとアプリの AUD（秘密ではない）。旅ごとの値は deploy.jsonc の vars に書く。
   // 空のままなら、バウチャーは共有されず各端末に保存される。
   "vars": { "ACCESS_TEAM_DOMAIN": "", "ACCESS_AUD": "" },
 }

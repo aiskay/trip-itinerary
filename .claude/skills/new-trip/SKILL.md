@@ -1,6 +1,6 @@
 ---
 name: new-trip
-description: 新しい旅のしおりを trips/<slug>/ に作る、または既存の旅のデータを大きく書き換えるときに使う。目的地・日程・タイムゾーン・通貨を確かめ、データ、アクセント色、写真、クレジットをそろえる。
+description: 新しい旅のしおりを trips/<repo>/<slug>/ に作る、または既存の旅のデータを大きく書き換えるときに使う。目的地・日程・タイムゾーン・通貨を確かめ、データ、アクセント色、写真、クレジットをそろえる。
 ---
 
 # 新しい旅を追加する
@@ -18,20 +18,31 @@ CLAUDE.md と docs/content-and-data.md のルールに従う。とくに「確�
   - 予約確認書を貼ってもらう場合は、予約番号・氏名・電話・メールを書き写さないと伝える
 - 写真: 自分で撮ったものを使うか、Wikimedia Commons から探すか
 - 宿の位置を地図に出してよいか（同行者以外も開ける URL なので、出したくなければ宿に `coords` を書かない）
+- 一緒に作る相手と、どの旅のリポジトリに入れるか（下の「2. 置き場所を決める」）
 
-## 2. フォルダを作る
+## 2. 置き場所を決める
+
+実際の旅は、このリポジトリ（公開）には入れない。一緒に作る相手のまとまりごとの Private リポジトリ（`aiskay/trip-<名前>`）を `trips/<名前>/` に clone して、その中に置く。GitHub の閲覧権はリポジトリ単位なので、同じリポジトリの旅は、そのリポジトリの全員に見える。
+
+- 既にある旅のリポジトリ（`trips/` の下の、`examples` 以外のフォルダ）と、その相手で足りるかをユーザーに聞く。
+- 相手が違うなら、新しいリポジトリを作る。`trips/examples/` を `trips/<名前>/` に写して `sample/` を消し、README の冒頭を直す（trips/examples/README.md「雛形として使う」）。`git init` のあと、`gh repo create aiskay/trip-<名前> --private --source=. --push` は、実行してよいかをユーザーに確かめてから行う。同行者の招待はユーザーが行う。
+- 架空のデータで試すだけなら、`trips/examples/<slug>/` に置き、`sample: true` にする（公開リポジトリに入る）。
+
+## 3. フォルダを作る
 
 ```
-trips/<slug>/
-  trip.ts      # trips/sample/trip.ts を手本に、構造だけをまねる（中身は写さない）
-  theme.css    # --trip-accent / --trip-accent-wash / --trip-on-accent の 3 つ
-  images/      # 長辺 1920px 程度の元画像
+trips/<repo>/<slug>/
+  trip.ts       # trips/examples/sample/trip.ts を手本に、構造だけをまねる（中身は写さない）
+  theme.css     # --trip-accent / --trip-accent-wash / --trip-on-accent の 3 つ
+  images/       # 長辺 1920px 程度の元画像
+  deploy.jsonc  # 公開するときだけ（docs/deploy-cloudflare-drop.md「GitHub から自動で公開する」）
 ```
 
-- `<slug>` は半角英小文字とハイフン（例: `uyuni`、`kyoto-2027`）。
-- 架空のデータで試すときだけ `sample: true` にする。
+- `<slug>` は半角英小文字とハイフン（例: `uyuni`、`kyoto-2027`）。すべてのリポジトリで重ならないようにする（重なると `vp run` が止まる）。
+- 型は `import type { Trip } from "@shiori/types/trip";` で読む（フォルダの深さに関係なく使える）。
+- `trips/<repo>/` は gitignore されているので、Grep や Glob では見つからない。パスを直接指定して読む。
 
-## 3. アクセント色を決める
+## 4. アクセント色を決める
 
 frontend-design スキルを使い、旅先の素材・文化・風景から 1 色を選ぶ。
 
@@ -43,7 +54,7 @@ frontend-design スキルを使い、旅先の素材・文化・風景から 1 �
 - 避ける色: クリーム地とテラコッタ、蛍光の緑、紫のグラデーション、紺と赤と白だけの配色（docs/design-system.md「使わないもの」）。
 - 訪れる国ごとに、`trip.ts` の `countries` にインクの色（国旗の色から、白・ground・mist の上で 4.5:1 以上）と国旗の形を書き、各日に `country` を書く（docs/content-and-data.md「国（countries）」）。
 
-## 4. データを入れる
+## 5. データを入れる
 
 - ユーザーが渡した情報と、出典で確かめた情報だけを書く。
 - 推測で埋めた値、出典を確かめていない値には `unconfirmed: true` を付ける。
@@ -52,7 +63,7 @@ frontend-design スキルを使い、旅先の素材・文化・風景から 1 �
 - 移動（`kind: "move"`）は予定の間に入れ、手段と所要時間（分）を書く。
 - 通貨が `src/lib/money.ts` の `CURRENCIES` になければ、記号と名前を足す。
 
-## 5. 地図の座標
+## 6. 地図の座標
 
 docs/content-and-data.md「地図の座標」に従う。
 
@@ -62,19 +73,22 @@ docs/content-and-data.md「地図の座標」に従う。
 - `mapAreas` に、旅全体と都市ごとの範囲（南西と北東の 2 点）を足す。1 日の範囲が自動で合わないときだけ、`days[].mapArea` で指定する。
 - 書いたら `vp run dev <slug>` の地図画面で、点が正しい場所にあり、線が日ごとにつながっているかを見る。
 
-## 6. 写真
+## 7. 写真
 
 - 自分の写真、または Wikimedia Commons の CC0 / CC BY / パブリックドメインだけを使う（SA・NC・ND は使わない）。
 - `credits` に作品名・作者・ライセンス・URL・改変内容を書く。
 - 表紙（`cover`）と見どころ（`place.photo`）の `alt` に、写っているものを具体的に書く。
 
-## 7. 確かめる
+## 8. 確かめる
 
 ```bash
 vp run dev <slug>        # 目で確かめる
 vp check
+vp run typecheck         # gitignore された旅のリポジトリの trip.ts は vp check では検査されないため
 vp run e2e <slug>
 vp run check-dist <slug>
 ```
+
+旅のリポジトリでの commit と push は、ユーザーに確かめてから行う。main に push すると、その CI が公開まで行う（Secrets を登録済みの場合）。
 
 最後に `/review-trip` で見た目のレビューを 2 周以上行う。報告では、`unconfirmed` の件数と、確かめていない項目の一覧を出す。

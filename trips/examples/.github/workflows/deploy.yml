@@ -1,0 +1,76 @@
+# 旅のリポジトリ（aiskay/trip-<名前>）の CI。trips/examples から写して使う（公開リポジトリの中では動かない）。
+# - 変更のたびに: 旅のデータの書き間違い（型）を確かめ、旅ごとにしおりを作って公開前チェックをする
+# - main への変更と「Run workflow」では、続けて deploy.jsonc のある旅を Cloudflare に公開する
+#   （Secrets の CLOUDFLARE_API_TOKEN が未登録なら公開しない）
+# 手順は aiskay/trip-itinerary の docs/deploy-cloudflare-drop.md「GitHub から自動で公開する」。
+name: しおりの確認と公開
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 公開が重ならないように、同じブランチの実行は順に行う。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  shiori:
+    runs-on: ubuntu-latest
+    env:
+      TRIPS: trips/${{ github.event.repository.name }}
+    steps:
+      - name: しおりの本体（公開リポジトリ）を取得する
+        uses: actions/checkout@v7
+        with:
+          repository: aiskay/trip-itinerary
+          ref: main
+
+      - name: このリポジトリの旅を取得する
+        uses: actions/checkout@v7
+        with:
+          path: ${{ env.TRIPS }}
+
+      - name: Vite+ と依存を入れる
+        uses: voidzero-dev/setup-vp@v1.22.1
+        with:
+          node-version-file: .node-version
+          cache: true
+          run-install: true
+
+      - name: 旅のデータの書き間違いを確かめる
+        run: vp run typecheck
+
+      - name: 旅ごとにしおりを作り、公開前チェックをする
+        run: |
+          for dir in "$TRIPS"/*/; do
+            [ -f "$dir/trip.ts" ] || continue
+            slug=$(basename "$dir")
+            echo "::group::$slug"
+            vp run build "$slug"
+            vp run check-dist "$slug"
+            echo "::endgroup::"
+          done
+
+      - name: Cloudflare に公開する
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::CLOUDFLARE_API_TOKEN か CLOUDFLARE_ACCOUNT_ID が未登録なので、公開しない"
+            exit 0
+          fi
+          for dir in "$TRIPS"/*/; do
+            [ -f "$dir/deploy.jsonc" ] || continue
+            slug=$(basename "$dir")
+            echo "::group::$slug を公開"
+            vp run deploy "$slug"
+            echo "::endgroup::"
+          done

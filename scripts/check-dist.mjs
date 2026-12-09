@@ -2,10 +2,9 @@
 // Pre-publish check for one trip. Usage: vp run check-dist <slug>
 // Exits 1 when something must be fixed before dropping dist/<slug>/ on Cloudflare Drop.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, relative } from "node:path";
+import { ROOT, rel, tripDir } from "./trips.mjs";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const slug = process.argv[2];
 if (!slug) {
   console.error("Usage: vp run check-dist <slug>");
@@ -13,7 +12,8 @@ if (!slug) {
 }
 
 const dist = join(ROOT, "dist", slug);
-const source = join(ROOT, "trips", slug, "trip.ts");
+const dir = tripDir(slug);
+const source = dir && join(dir, "trip.ts");
 const errors = [];
 const warnings = [];
 
@@ -54,8 +54,8 @@ if (!existsSync(join(dist, "index.html"))) {
   }
 }
 
-if (!existsSync(source)) {
-  errors.push(`trips/${slug}/trip.ts がない`);
+if (!source) {
+  errors.push(`trips/<repo>/${slug}/trip.ts がない`);
 } else {
   const text = readFileSync(source, "utf8");
   // Things that must never be published (docs/content-and-data.md).
@@ -70,7 +70,7 @@ if (!existsSync(source)) {
   for (const [pattern, label] of patterns) {
     lines.forEach((line, i) => {
       if (pattern.test(line) && !line.trim().startsWith("//")) {
-        errors.push(`${label}の疑い: trips/${slug}/trip.ts:${i + 1}: ${line.trim()}`);
+        errors.push(`${label}の疑い: ${rel(source)}:${i + 1}: ${line.trim()}`);
       }
     });
   }

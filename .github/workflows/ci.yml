@@ -1,0 +1,28 @@
+# しおりの本体の CI。架空の旅（trips/examples/sample）で、整形・lint・型と、ビルド・公開前チェックを確かめる。
+# 実際の旅はそれぞれの Private リポジトリの CI（trips/examples/.github/workflows/deploy.yml）で確かめて公開する。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: voidzero-dev/setup-vp@v1.22.1
+        with:
+          node-version-file: .node-version
+          cache: true
+          run-install: true
+
+      - run: vp check
+      - run: vp run typecheck
+      - run: vp run build sample
+      - run: vp run check-dist sample

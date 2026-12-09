@@ -29,3 +29,8 @@ test-results
 playwright-report
 .playwright-cli
 .wrangler
+
+# Real trips live in their own private repositories, cloned to trips/<name>/
+# (e.g. trips/plans for aiskay/trip-plans). Only the public examples are tracked here.
+trips/*
+!trips/examples/

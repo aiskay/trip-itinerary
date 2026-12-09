@@ -1,6 +1,6 @@
 # データと文章のルール
 
-旅程は `trips/<slug>/trip.ts` に書く。型は `src/types/trip.ts`。ファイルの末尾を `satisfies Trip` にすると、書き間違いを `vp check` が見つける。
+旅程は `trips/<repo>/<slug>/trip.ts` に書く（実際の旅は Private の旅のリポジトリ、架空の旅は `trips/examples/`。CLAUDE.md「旅のリポジトリ」）。型は `src/types/trip.ts` で、`import type { Trip } from "@shiori/types/trip";` で読む。ファイルの末尾を `satisfies Trip` にすると、書き間違いを `vp run typecheck` が見つける（旅のリポジトリは gitignore されているので、`vp check` では検査されない）。
 
 ## 構造
 

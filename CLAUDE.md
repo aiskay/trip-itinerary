@@ -1,7 +1,8 @@
 # 旅のしおり
 
-Cloudflare Drop で公開する旅のしおり（静的サイト）を、旅ごとに作るリポジトリ。
+Cloudflare（Drop か Workers）で公開する旅のしおり（静的サイト）の本体。GitHub の aiskay/trip-itinerary（**Public**）。
 デザインと部品はすべての旅で共有する。旅ごとに変えるのは、データ・アクセント色・写真だけ。
+実際の旅のデータはこのリポジトリに入れず、Private の旅のリポジトリに置く（下の「旅のリポジトリ」）。
 
 ## 返答の言語
 
@@ -18,11 +19,13 @@ Cloudflare Drop で公開する旅のしおり（静的サイト）を、旅ご�
 ```bash
 vp install
 vp run dev <slug>         # 開発サーバー（例: vp run dev sample）
-vp run build <slug>       # dist/<slug>/ に出力する。これを Drop する
+vp run build <slug>       # dist/<slug>/ に出力する。Drop するときはこのフォルダ
 vp run preview <slug>     # dist/<slug>/ を http://localhost:4173 で配信
 vp run e2e <slug>         # build のあと Playwright（4 つの幅・操作・オフライン・印刷）
 vp run check-dist <slug>  # 公開前チェック（ファイル数、noindex、個人情報らしき文字列、要確認の残り）
-vp check                  # 整形・lint・型検査
+vp run deploy <slug>      # build・check-dist のあと Workers に公開する（deploy.jsonc が要る。--dry-run で確かめるだけ）
+vp check                  # 整形・lint・型検査（gitignore された旅のリポジトリは対象外）
+vp run typecheck          # 旅のリポジトリを含めた型検査（tsc）
 ```
 
 - ツールチェーンは Vite+（`vp`）。npm・npx・pnpm を直接使わない。
@@ -38,13 +41,16 @@ src/                 全旅で共有する UI
   components/        表紙、日付の路線図、タイムライン（チケット・スタンプ・国旗）、地図の画面、予約、情報、表示切替
     map/             地図（MapLibre）と背景の配色。地図を開いたときだけ読み込む
   styles/            tokens.css（デザイントークン）, base.css, print.css
-trips/<slug>/        旅ごとのフォルダ
-  trip.ts            旅程データ（satisfies Trip）
+trips/<repo>/<slug>/ 旅ごとのフォルダ（下の「旅のリポジトリ」）
+  trip.ts            旅程データ（satisfies Trip。型は "@shiori/types/trip" から読む）
   theme.css          アクセント色（--trip-accent など 3 つだけ）
   images/            元の写真（ビルド時に AVIF と JPEG に変換）
+  deploy.jsonc       公開先（Worker の名前、workers_dev、routes、Access の vars）。公開する旅だけ
+trips/examples/      公開する架空の旅（sample）。旅のリポジトリの雛形（README、.github/workflows/deploy.yml）を兼ねる
 plugins/             Vite プラグイン（Service Worker 生成、WOFF2 だけにする）。sw-template.js が地図タイルも残す
-scripts/             trip.mjs（旅の切り替え）、check-dist.mjs（公開前チェック）
-worker/              費用とバウチャー・QR を全員で共有するための Worker（Durable Object、Access の確認は access.ts）。wrangler.jsonc で公開するときだけ使う
+scripts/             trips.mjs（旅を探す）、trip.mjs（旅の切り替え）、check-dist.mjs（公開前チェック）、deploy.mjs（Workers への公開）
+worker/              費用とバウチャー・QR を全員で共有するための Worker（Durable Object、Access の確認は access.ts）。wrangler.jsonc（全部の旅に共通の設定）と deploy.jsonc を重ねて公開する
+.github/workflows/   このリポジトリの CI（sample で vp check・typecheck・build・check-dist）
 tests/               Playwright。どの旅にもそのまま使える
 docs/                デザイン・UX・データ・公開手順の詳しいルール
 dist/<slug>/         ビルド結果。Cloudflare Drop にはこのフォルダをドラッグする
@@ -52,13 +58,23 @@ dist/<slug>/         ビルド結果。Cloudflare Drop にはこのフォルダ�
 
 旅の追加は `/new-trip`、見た目の検証は `/review-trip`、公開は `/deploy-trip`（ユーザーが呼ぶ）。
 
+## 旅のリポジトリ
+
+- 実際の旅（日程・宿・費用が入る）は、このリポジトリに commit しない。一緒に作る相手のまとまりごとに Private リポジトリ `aiskay/trip-<名前>` を作り、`trips/<名前>/` に clone する（例: aiskay/trip-plans → `trips/plans/`）。`.gitignore` は `trips/*` と `!trips/examples/`。
+- GitHub の閲覧権はリポジトリ単位。同じリポジトリの旅は、そのリポジトリの同行者全員に見える。相手が違う旅は別のリポジトリにする。
+- slug はすべてのリポジトリで重ならないようにする（`scripts/trips.mjs` が重なりを見つけると止まる）。
+- 旅のリポジトリは gitignore されているので、Grep や Glob では見つからない。`trips/<名前>/<slug>/trip.ts` のようにパスを直接指定して読む。`vp check` も検査しないので、型は `vp run typecheck` で確かめる。
+- 同行者は git や開発環境を使わず、GitHub の画面で旅のデータだけを直す。旅のリポジトリの CI（`trips/examples/.github/workflows/deploy.yml` を写したもの）が、変更のたびに typecheck・build・check-dist を行い、main への変更なら `deploy.jsonc` のある旅を Workers に公開する。Cloudflare のトークンは、ユーザーがその旅のリポジトリの Secrets に登録する。
+- 実際の旅の名前・場所・日程を、このリポジトリのファイル（docs/design-log.md を含む）に書かない。旅の記録は旅のリポジトリの `design-log.md` に書く。
+- commit の author は GitHub の noreply アドレス（リポジトリごとの `user.email`）。個人のメールアドレスで commit しない。
+
 ## デザイン
 
 詳しくは [docs/design-system.md](docs/design-system.md)。決めた経緯は [docs/design-log.md](docs/design-log.md)。
 
 - コンセプトは「チケットとスタンプ」。塩原の白灰の地（`ground`）に白い券（`paper`）を置く。予定は半券に時刻を載せたチケット、移動はチケットの間の点線（飛行機は破線）、各日の見出しには国のスタンプと国旗。国の色（`trip.countries`）は国旗・スタンプ・日付の丸だけに使い、時刻や文字は墨のまま（ユーザーの選択「国旗は差し色に」）。駅の案内板風（太い帯、四角い番号の札、硬く大きな見出し、紺と赤と白）はユーザーが却下した。
 - 色は `src/styles/tokens.css` のトークンだけを使う。Tailwind の既定パレットは消してあるので、`bg-blue-500` などは効かない。
-- 旅ごとに変えてよい色は `trips/<slug>/theme.css` の `--trip-accent` / `--trip-accent-wash` / `--trip-on-accent` の 3 つと、`trip.ts` の `countries`（国ごとのインクの色と国旗）だけ。どちらも文字に使うので、白・`ground`・`mist` の上でコントラストを 4.5:1 以上にする。
+- 旅ごとに変えてよい色は `trips/<repo>/<slug>/theme.css` の `--trip-accent` / `--trip-accent-wash` / `--trip-on-accent` の 3 つと、`trip.ts` の `countries`（国ごとのインクの色と国旗）だけ。どちらも文字に使うので、白・`ground`・`mist` の上でコントラストを 4.5:1 以上にする。
 - ダークモードは端末の設定に従う（印刷はライトのまま）。地は暗く、券は明るめにして浮かせる。トークンの値を入れ替えるだけなので、部品には色を直書きしない。暗いままの面と写真の上の文字は `night` / `on-night`。theme.css にもダーク用の 3 色を書く。
 - 余白は 4・8・12・16・24・32・48・64px（`p-1` `p-2` `p-3` `p-4` `p-6` `p-8` `p-12` `p-16`）だけ。`p-5` などは生成されない。
 - 書体は 2 つで、どちらも自前で配信する。和文は IBM Plex Sans JP（400 / 700、`palt` で詰める）、時刻・日付・空港コードなどの数字と欧文は Archivo（`.num`）。端末の書体に頼らない。
@@ -111,7 +127,7 @@ dist/<slug>/         ビルド結果。Cloudflare Drop にはこのフォルダ�
 
 ## 完了の定義
 
-- `vp check` がエラーなし。
+- `vp check` と `vp run typecheck` がエラーなし。
 - `vp run e2e <slug>` が全件通る（横スクロールなし、コンソールエラーなし、タップ領域、キーボード操作、今日の日程、オフライン、印刷、reduced motion）。
 - `vp run check-dist <slug>` が通る。
 - 360 / 390 / 768 / 1440px のスクリーンショットを目で確認し、文字切れや要素の重なりがない。ビジュアルレビューを最低 2 周する。

@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 /*
  * Checks every trip must pass. They read dates from the page (data-date on the day tabs),
- * so they work for any trips/<slug>/ without changes.
+ * so they work for any trips/<repo>/<slug>/ without changes.
  * Screenshots go to artifacts/<width>-<view>.png for the visual review.
  */
 

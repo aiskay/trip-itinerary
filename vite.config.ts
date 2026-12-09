@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -6,19 +5,21 @@ import { imagetools } from "vite-imagetools";
 import { defineConfig, lazyPlugins } from "vite-plus";
 import { woff2Only } from "./plugins/fonts.ts";
 import { offline } from "./plugins/offline.ts";
+import { tripDir as findTripDir } from "./scripts/trips.mjs";
 
 // Which trip to build: set by scripts/trip.mjs (`vp run dev <slug>`). Defaults to the sample.
+// The folder is trips/<repo>/<slug>/ (scripts/trips.mjs).
 const trip = process.env.TRIP ?? "sample";
-const tripDir = resolve(import.meta.dirname, "trips", trip);
-if (!existsSync(resolve(tripDir, "trip.ts"))) {
-  throw new Error(`trips/${trip}/trip.ts not found`);
+const tripDir = findTripDir(trip);
+if (!tripDir) {
+  throw new Error(`trips/<repo>/${trip}/trip.ts not found`);
 }
 
 export default defineConfig({
   // Relative URLs so dist/<slug>/ works wherever it is dropped.
   base: "./",
   resolve: {
-    alias: { "@trip": tripDir },
+    alias: { "@trip": tripDir, "@shiori": resolve(import.meta.dirname, "src") },
   },
   build: {
     outDir: `dist/${trip}`,
