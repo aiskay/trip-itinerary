@@ -1,5 +1,5 @@
 import { BedDouble, BookOpen, Clock, Map as MapIcon, Mountain, Ticket } from "lucide-react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, Ref } from "react";
 import { formatWithYen } from "../lib/money";
 import { routeHref } from "../lib/route";
 import { stampColors, stampTilt } from "../lib/stamps";
@@ -32,6 +32,7 @@ type Props = {
   tabbed?: boolean;
   /** Link to this day's area on the map page. */
   mapHref?: string;
+  ref?: Ref<HTMLElement>;
 };
 
 type Row = { kind: "entry"; entry: Entry; index: number } | { kind: "now" };
@@ -40,7 +41,7 @@ type Row = { kind: "entry"; entry: Entry; index: number } | { kind: "now" };
  * 1 日の旅程。見出しの横にその日の国のスタンプを押し、予定は 1 枚ずつのチケット、
  * 移動はチケットの間の点線と乗り物の札で示す。
  */
-export function DayPlan({ trip, day, number, now, tabbed = false, mapHref }: Props) {
+export function DayPlan({ trip, day, number, now, tabbed = false, mapHref, ref }: Props) {
   const nextIndex = nextEntryIndex(day, now);
   const diff = differenceFromHome(day.timeZone, trip.homeTimeZone, day.date);
   const rates = trip.budget?.rates ?? [];
@@ -58,6 +59,7 @@ export function DayPlan({ trip, day, number, now, tabbed = false, mapHref }: Pro
 
   return (
     <section
+      ref={ref}
       id={tabbed ? "day-panel" : undefined}
       role={tabbed ? "tabpanel" : undefined}
       aria-labelledby={tabbed ? `day-tab-${number}` : headingId}

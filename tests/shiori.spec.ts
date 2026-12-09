@@ -114,6 +114,75 @@ test("day tabs work with the keyboard and keep the day in the URL", async ({ pag
   await expect(page.getByRole("tabpanel")).toBeVisible();
 });
 
+/**
+ * Swipes across the day's plan with touch events (Playwright has no swipe). They are sent at
+ * once, so whatever the page does with them has happened when this resolves.
+ */
+async function swipe(
+  page: Page,
+  dx: number,
+  { dy = 0, from }: { dy?: number; from?: number } = {},
+) {
+  await page.locator("#day-panel").evaluate(
+    (panel, [dx, dy, from]) => {
+      const target = panel.querySelector("header") ?? panel;
+      const x = from ?? window.innerWidth / 2 - dx / 2;
+      const y = 200;
+      const touch = (clientX: number, clientY: number) =>
+        new Touch({ identifier: 1, target, clientX, clientY });
+      const fire = (type: string, changed: Touch, touches: Touch[]) =>
+        target.dispatchEvent(
+          new TouchEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            touches,
+            targetTouches: touches,
+            changedTouches: [changed],
+          }),
+        );
+      const a = touch(x, y);
+      const b = touch(x + dx, y + dy);
+      fire("touchstart", a, [a]);
+      fire("touchmove", b, [b]);
+      fire("touchend", b, []);
+    },
+    [dx, dy, from] as const,
+  );
+}
+
+test("on phones, swiping the day's plan sideways moves to the next or previous day", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === "1440", "PCs have no touch screen");
+  await page.goto("./#plan/2");
+  const panel = page.getByRole("tabpanel");
+  await expect(panel).toContainText("2日目");
+
+  if (info.project.name === "768") {
+    // Tablets keep the page still; the day bar and the route map move between days.
+    await swipe(page, -150);
+    await expect(page).toHaveURL(/#plan\/2$/);
+    return;
+  }
+
+  await swipe(page, -150);
+  await expect(page).toHaveURL(/#plan\/3$/);
+  await expect(panel).toContainText("3日目");
+  await swipe(page, 150);
+  await expect(page).toHaveURL(/#plan\/2$/);
+
+  // Not a sideways swipe: mostly vertical, too short, or from the screen edge (Safari's back).
+  await swipe(page, -150, { dy: 120 });
+  await swipe(page, -40);
+  await swipe(page, 150, { from: 10 });
+  await expect(page).toHaveURL(/#plan\/2$/);
+
+  // Nothing before the first day.
+  await page.goto("./#plan/1");
+  await swipe(page, 150);
+  await expect(page).toHaveURL(/#plan\/1$/);
+});
+
 test("the day bar stays while stepping through days, with each day's top just below it", async ({
   page,
 }, info) => {

@@ -11,6 +11,7 @@ import { ViewNav } from "./components/ViewNav";
 import { CreditsContext } from "./lib/credits";
 import { areaOfDay, boundsOf, pointsOfDay, tripGeometry } from "./lib/geo";
 import { useMedia } from "./lib/media";
+import { useSwipe } from "./lib/swipe";
 import { replaceRoute, routeHref, useNow, useRoute } from "./lib/route";
 import { tripStatus } from "./lib/time";
 
@@ -65,6 +66,14 @@ export function App() {
 
   const selectDay = (n: number) => replaceRoute({ view: "plan", param: String(n) });
 
+  // スマートフォン（縦向きと横向き）だけ、旅程を左右にスワイプして前後の日に移る。
+  const phone = useMedia("(max-width: 767.98px), (max-height: 500px)");
+  const panelRef = useRef<HTMLElement>(null);
+  useSwipe(panelRef, phone && route.view === "plan", (step) => {
+    const next = dayNumber + step;
+    if (next >= 1 && next <= trip.days.length) selectDay(next);
+  });
+
   return (
     <CreditsContext value={trip.credits}>
       <a
@@ -109,6 +118,7 @@ export function App() {
                 />
               </div>
               <DayPlan
+                ref={panelRef}
                 trip={trip}
                 day={trip.days[dayNumber - 1]}
                 number={dayNumber}
