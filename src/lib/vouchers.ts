@@ -50,6 +50,9 @@ function readList(key: string): VoucherMeta[] | undefined {
   }
 }
 
+/** Downloads in flight, keyed by database and id. Shared by every mount of the bookings screen. */
+const pending = new Map<string, Promise<Blob | undefined>>();
+
 /** Why a file cannot be added, in the interface's words; undefined when it can. */
 export function fileProblem(file: File): string | undefined {
   if (!VOUCHER_TYPES.includes(file.type)) return "画像（PNG・JPEG・WebP・GIF）か PDF を選ぶ。";
@@ -73,6 +76,39 @@ export function useVouchers(trip: string) {
     [db],
   );
 
+  /**
+   * The device copy of a shared file, downloaded and kept when missing. Calls for the same id
+   * share one download, so syncCache and the screen never fetch the same file twice.
+   */
+  const copy = useCallback(
+    (id: string) => {
+      const key = `${dbName}/${id}`;
+      let job = pending.get(key);
+      if (!job) {
+        job = (async () => {
+          // 端末に保存できなくても（容量の超過、プライベートブラウズ）、取得したファイルはいま開ける。
+          const store = await db.catch(() => undefined);
+          const have =
+            store &&
+            (await run<Blob | undefined>(store, "cache", "readonly", (s) => s.get(id)).catch(
+              () => undefined,
+            ));
+          if (have) return have;
+          const response = await fetch(api(`/${id}/file`), { cache: "no-store" });
+          if (!response.ok) return undefined;
+          const blob = await response.blob();
+          if (store) {
+            await run(store, "cache", "readwrite", (s) => s.put(blob, id)).catch(() => undefined);
+          }
+          return blob;
+        })().finally(() => pending.delete(key));
+        pending.set(key, job);
+      }
+      return job;
+    },
+    [db, dbName],
+  );
+
   /** Keeps a copy of every shared file on this device, and drops copies of removed ones. */
   const syncCache = useCallback(
     async (shared: VoucherMeta[]) => {
@@ -82,14 +118,12 @@ export function useVouchers(trip: string) {
       for (const id of have.filter((k) => !files.includes(k))) {
         await run(store, "cache", "readwrite", (s) => s.delete(id));
       }
+      // 1 件が取れなくても（通信が途切れたなど）、続きのファイルは取りに行く。
       for (const id of files.filter((k) => !have.includes(k))) {
-        const response = await fetch(api(`/${id}/file`), { cache: "no-store" });
-        if (!response.ok) continue;
-        const blob = await response.blob();
-        await run(store, "cache", "readwrite", (s) => s.put(blob, id));
+        await copy(id).catch(() => undefined);
       }
     },
-    [db],
+    [db, copy],
   );
 
   const adopt = useCallback(
@@ -218,19 +252,10 @@ export function useVouchers(trip: string) {
 
   /** The file itself: from this device when there is a copy, else from the Worker. */
   const file = async (voucher: VoucherMeta): Promise<Blob | undefined> => {
-    const store = await db;
-    if (mode === "local") {
-      return (
-        await run<LocalRecord | undefined>(store, "local", "readonly", (s) => s.get(voucher.id))
-      )?.blob;
-    }
-    const copy = await run<Blob | undefined>(store, "cache", "readonly", (s) => s.get(voucher.id));
-    if (copy) return copy;
-    const response = await fetch(api(`/${voucher.id}/file`), { cache: "no-store" });
-    if (!response.ok) return undefined;
-    const blob = await response.blob();
-    await run(store, "cache", "readwrite", (s) => s.put(blob, voucher.id));
-    return blob;
+    if (mode !== "local") return copy(voucher.id);
+    return (
+      await run<LocalRecord | undefined>(await db, "local", "readonly", (s) => s.get(voucher.id))
+    )?.blob;
   };
 
   return { mode, reason, list, add, remove, file };

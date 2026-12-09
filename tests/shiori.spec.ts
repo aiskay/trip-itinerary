@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
 /*
  * Checks every trip must pass. They read dates from the page (data-date on the day tabs),
@@ -315,6 +315,11 @@ test("costs: with the Worker, everyone edits one list; offline it is read-only",
   await expect(section.getByRole("button", { name: "追加", exact: true })).toHaveCount(0);
 });
 
+/** The smallest file browsers take as a PDF. */
+const PDF = Buffer.from(
+  "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
+);
+
 test("vouchers: a link and a file stay on this device without the Worker", async ({
   page,
 }, info) => {
@@ -323,19 +328,25 @@ test("vouchers: a link and a file stay on this device without the Worker", async
   const card = page.locator("li[id^='booking-']").first();
   await expect(page.locator("#bookings-heading + p")).toContainText("この端末にだけ保存");
 
-  await card.getByRole("button", { name: /バウチャー・QR を追加/ }).click();
-  await card.getByRole("textbox", { name: "名前" }).fill("テストの QR");
-  const png = await page.screenshot({ clip: { x: 0, y: 0, width: 120, height: 120 } });
-  await card.locator("input[type=file]").setInputFiles({
-    name: "qr.png",
-    mimeType: "image/png",
-    buffer: png,
+  const fileInput = card.locator("input[type=file]");
+  const addVoucher = async (label: string, fill: () => Promise<void>) => {
+    await card.getByRole("button", { name: /バウチャー・QR を追加/ }).click();
+    await card.getByRole("textbox", { name: "名前" }).fill(label);
+    await fill();
+    await card.getByRole("button", { name: "追加", exact: true }).click();
+    // 保存が終わってから次へ進む（reload で書き込みが途切れないように）。
+    await expect(card.getByRole("status")).toHaveText(`「${label}」を追加した`);
+  };
+  await addVoucher("テストの QR", async () => {
+    const png = await page.screenshot({ clip: { x: 0, y: 0, width: 120, height: 120 } });
+    await fileInput.setInputFiles({ name: "qr.png", mimeType: "image/png", buffer: png });
   });
-  await card.getByRole("button", { name: "追加", exact: true }).click();
-  await card.getByRole("button", { name: /バウチャー・QR を追加/ }).click();
-  await card.getByRole("textbox", { name: "名前" }).fill("テストのリンク");
-  await card.getByRole("textbox", { name: "リンク" }).fill("https://example.com/voucher");
-  await card.getByRole("button", { name: "追加", exact: true }).click();
+  await addVoucher("テストのリンク", () =>
+    card.getByRole("textbox", { name: "リンク" }).fill("https://example.com/voucher"),
+  );
+  await addVoucher("テストの PDF", () =>
+    fileInput.setInputFiles({ name: "voucher.pdf", mimeType: "application/pdf", buffer: PDF }),
+  );
 
   await page.reload();
   await expect(card.getByRole("link", { name: /^テストのリンク/ })).toHaveAttribute(
@@ -345,6 +356,17 @@ test("vouchers: a link and a file stay on this device without the Worker", async
   await card.getByRole("button", { name: /^テストの QR/ }).click();
   await expect(page.locator("dialog[open] img")).toBeVisible();
   await page.keyboard.press("Escape");
+
+  // PDF は先に読んだ blob へのリンクにする。タップのあとに window.open すると iPhone の Safari が止めるため。
+  const pdf = card.getByRole("link", { name: /^テストの PDF/ });
+  await expect(pdf).toHaveAttribute("href", /^blob:/);
+  await expect(pdf).toHaveAttribute("target", "_blank");
+  const href = await pdf.getAttribute("href");
+  const type = await page.evaluate(async (url) => (await (await fetch(url!)).blob()).type, href);
+  expect(type).toBe("application/pdf");
+  // ヘッドレスの Chromium は PDF を表示せずにダウンロードするので、タブが開くことだけを確かめる。
+  const [tab] = await Promise.all([page.waitForEvent("popup"), pdf.click()]);
+  await tab.close();
 
   page.once("dialog", (d) => void d.accept());
   await card.getByRole("button", { name: "「テストの QR」を削除" }).click();
@@ -362,6 +384,85 @@ test("vouchers: the Worker without Access sign-in keeps them on the device", asy
   await expect(page.locator("#bookings-heading + p")).toContainText(
     "閲覧制限を設定すると全員で共有できる",
   );
+});
+
+/** Stand-in for worker/index.ts with one shared PDF on the first booking; returns that card. */
+async function sharedPdf(page: Page, file: (route: Route) => Promise<void>) {
+  await page.goto("./#bookings");
+  const card = page.locator("li[id^='booking-']").first();
+  const booking = (await card.getAttribute("id"))!.replace(/^booking-/, "");
+  await page.route("**/api/vouchers", (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: "shared-pdf",
+          booking,
+          label: "共有の PDF",
+          addedAt: "2027-01-01T00:00:00.000Z",
+          kind: "file",
+          name: "voucher.pdf",
+          type: "application/pdf",
+          size: PDF.length,
+        },
+      ],
+    }),
+  );
+  await page.route("**/api/vouchers/*/file", file);
+  await page.reload();
+  await expect(page.locator("#bookings-heading + p")).toContainText("同行者全員で共有");
+  return card;
+}
+
+test("vouchers: a shared PDF is downloaded once and opens as a link", async ({ page }, info) => {
+  test.skip(info.project.name !== "390", "vouchers do not depend on width");
+  let downloads = 0;
+  const card = await sharedPdf(page, async (route) => {
+    downloads += 1;
+    // 遅らせて、先読みと端末への控え（syncCache）の両方が、取得の途中に同じファイルを求めるようにする。
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await route.fulfill({ body: PDF, contentType: "application/pdf" });
+  });
+
+  // 2 つが同じファイルを別々に取りに行かないこと。
+  await expect(card.getByRole("link", { name: /^共有の PDF/ })).toHaveAttribute("href", /^blob:/);
+  expect(downloads).toBe(1);
+});
+
+test("vouchers: a PDF that could not be read first opens on the next press, keeping focus", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "vouchers do not depend on width");
+  let downloads = 0;
+  let failed = () => {};
+  const firstFailed = new Promise<void>((resolve) => (failed = resolve));
+  const card = await sharedPdf(page, async (route) => {
+    downloads += 1;
+    if (downloads > 1) return route.fulfill({ body: PDF, contentType: "application/pdf" });
+    // 遅らせて、先読みと端末への控え（syncCache）の両方が、この失敗する 1 回目を待つようにする。
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await route.abort("internetdisconnected");
+    failed();
+  });
+  await firstFailed;
+
+  // 先読みが失敗した行はボタンのまま。押すと読み込み、リンクにして、フォーカスもリンクに移す。
+  // 失敗がページに届く前に押すと、その 1 回目に合流して「読み込めなかった」になるので、押し直す。
+  const button = card.getByRole("button", { name: /^共有の PDF/ });
+  const status = card.getByRole("status");
+  await expect(async () => {
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(status).toHaveText("「共有の PDF」を読み込んだ。もう一度押すと開く。", {
+      timeout: 1_000,
+    });
+  }).toPass();
+  const link = card.getByRole("link", { name: /^共有の PDF/ });
+  await expect(link).toBeFocused();
+
+  // 案内どおりもう一度押すと開き、案内は消える。
+  const [tab] = await Promise.all([page.waitForEvent("popup"), page.keyboard.press("Enter")]);
+  await tab.close();
+  await expect(status).toHaveCount(0);
 });
 
 test("works offline after one visit", async ({ page, context }, info) => {

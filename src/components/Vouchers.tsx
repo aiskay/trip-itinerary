@@ -11,9 +11,11 @@ import { fileProblem, type Vouchers } from "../lib/vouchers";
 const FIELD =
   "flex min-h-tap min-w-0 items-center rounded-md bg-mist px-3 focus-within:outline-2 focus-within:outline-accent";
 
+const isPdf = (meta: VoucherMeta) => meta.kind === "file" && meta.type === "application/pdf";
+
 /**
- * 1 件の予約に付けたバウチャー・QR。リンクは新しいタブで開き、ファイルは画面いっぱいに出す
- * （入口で QR を読み取ってもらうため、白地に大きく）。PDF はブラウザの表示に任せる。
+ * 1 件の予約に付けたバウチャー・QR。リンクは新しいタブで開き、画像は画面いっぱいに出す
+ * （入口で QR を読み取ってもらうため、白地に大きく）。PDF は新しいタブでブラウザの表示に任せる。
  */
 export function VoucherList({
   booking,
@@ -30,19 +32,72 @@ export function VoucherList({
   const [viewing, setViewing] = useState<{ meta: VoucherMeta; url: string } | null>(null);
   const [message, setMessage] = useState("");
 
+  // iPhone の Safari は、タップのあと読み込みを待ってから開くタブを、ポップアップとして黙って止める。
+  // そこで PDF は一覧を出した時点で読んでおき、行を blob の URL への本物のリンクにする。
+  // リンクのタップで開くタブは止められない。
+  const [pdfUrls, setPdfUrls] = useState<Record<string, string>>({});
+  /** id → URL. Revoked when the PDF leaves the list, and all of them on unmount. */
+  const made = useRef(new Map<string, string>());
+  const mounted = useRef(false);
+  /** The row whose new link takes the focus from its button (keyboard, VoiceOver). */
+  const refocus = useRef<string | null>(null);
+  /** Makes the row a link to the PDF. Every URL goes through here, so the cleanups revoke it. */
+  const keep = (id: string, blob: Blob) => {
+    if (!mounted.current || made.current.has(id)) return;
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && focused.dataset.voucher === id) refocus.current = id;
+    made.current.set(id, URL.createObjectURL(blob));
+    setPdfUrls(Object.fromEntries(made.current));
+  };
+  useEffect(() => {
+    mounted.current = true;
+    const urls = made.current;
+    return () => {
+      mounted.current = false;
+      for (const url of urls.values()) URL.revokeObjectURL(url);
+      urls.clear();
+    };
+  }, []);
+  const pdfs = items.filter(isPdf);
+  const pdfIds = pdfs.map((v) => v.id).join(" ");
+  useEffect(() => {
+    const urls = made.current;
+    const ids = new Set(pdfs.map((v) => v.id));
+    let removed = false;
+    for (const [id, url] of urls) {
+      if (ids.has(id)) continue;
+      URL.revokeObjectURL(url);
+      urls.delete(id);
+      removed = true;
+    }
+    if (removed) setPdfUrls(Object.fromEntries(urls));
+    for (const meta of pdfs) {
+      if (urls.has(meta.id)) continue;
+      void vouchers
+        .file(meta)
+        .then((blob) => blob && keep(meta.id, blob))
+        .catch(() => undefined);
+    }
+    // 読むのは、まだリンクになっていない PDF だけ。一覧の PDF が変わったときと、
+    // 通信が戻るなどして保存先が変わったとき（前に読めなかった PDF を取り直す）に行う。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pdfIds, vouchers.mode]);
+
   const open = async (meta: VoucherMeta) => {
     const blob = await vouchers.file(meta).catch(() => undefined);
     if (!blob) {
       setMessage("ファイルを読み込めなかった。通信を確かめて、もう一度試す。");
       return;
     }
-    const url = URL.createObjectURL(blob);
-    if (meta.kind === "file" && meta.type === "application/pdf") {
-      window.open(url, "_blank", "noopener");
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    if (isPdf(meta)) {
+      // 先読みが間に合わなかったか、失敗したとき。ここで開くと止められるので、リンクにして知らせる。
+      // 押したボタンはリンクに替わるので、フォーカスもリンクに移す。
+      refocus.current = meta.id;
+      keep(meta.id, blob);
+      setMessage(`「${meta.label}」を読み込んだ。もう一度押すと開く。`);
       return;
     }
-    setViewing({ meta, url });
+    setViewing({ meta, url: URL.createObjectURL(blob) });
   };
 
   const remove = async (meta: VoucherMeta) => {
@@ -64,24 +119,34 @@ export function VoucherList({
       {items.length > 0 && (
         <ul className="mt-1 grid gap-1">
           {items.map((meta) => {
-            const Icon =
-              meta.kind === "link" ? Link2 : meta.type === "application/pdf" ? FileText : ImageIcon;
+            const Icon = meta.kind === "link" ? Link2 : isPdf(meta) ? FileText : ImageIcon;
+            const href = meta.kind === "link" ? meta.url : pdfUrls[meta.id];
             return (
               <li key={meta.id} className="flex items-center gap-2">
-                {meta.kind === "link" ? (
+                {href ? (
                   <a
-                    href={meta.url}
+                    ref={(el) => {
+                      if (el && refocus.current === meta.id) {
+                        refocus.current = null;
+                        el.focus();
+                      }
+                    }}
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => setMessage("")}
                     className="flex min-h-tap min-w-0 flex-1 items-center gap-2 rounded-md bg-mist px-3 text-sm font-bold hover:bg-mist-2"
                   >
                     <Icon size={16} aria-hidden className="shrink-0 text-ink-2" />
                     <span className="truncate">{meta.label}</span>
-                    <span className="sr-only">（リンクを開く）</span>
+                    <span className="sr-only">
+                      {meta.kind === "link" ? "（リンクを開く）" : "（PDF を開く）"}
+                    </span>
                   </a>
                 ) : (
                   <button
                     type="button"
+                    data-voucher={meta.id}
                     onClick={() => void open(meta)}
                     className="flex min-h-tap min-w-0 flex-1 items-center gap-2 rounded-md bg-mist px-3 text-left text-sm font-bold hover:bg-mist-2"
                   >
