@@ -89,6 +89,7 @@
   --spacing-rail: 240px; /* PC の左列（日付の路線図） */
   --spacing-panel: 400px; /* PC の地図の横の一覧 */
   --spacing-bar: 64px; /* PC の上部バーの高さ */
+  --spacing-day-bar: 52px; /* スマートフォンとタブレットで上に出る日付の帯（前日・翌日）の高さ */
 
   --radius-*: initial;
   --radius-sm: 6px; /* 札（要確認、所要時間） */

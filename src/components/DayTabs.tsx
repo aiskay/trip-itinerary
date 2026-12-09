@@ -32,7 +32,8 @@ export function DayTabs({ days, countries, selected, today, onSelect }: Props) {
   const wide = useMedia("(min-width: 1024px)");
   const tablet = useMedia("(min-width: 768px)");
   const listRef = useRef<HTMLDivElement>(null);
-  const away = useScrolledPast(listRef, !wide);
+  const barRef = useRef<HTMLDivElement>(null);
+  const away = useScrolledPast(listRef, barRef, !wide);
   const colors = stampColors(days, countries);
 
   const move = (event: KeyboardEvent) => {
@@ -110,6 +111,7 @@ export function DayTabs({ days, countries, selected, today, onSelect }: Props) {
         ))}
       </div>
       <DayBar
+        ref={barRef}
         day={days[selected - 1]}
         n={selected}
         color={colors[selected - 1]}
@@ -197,6 +199,7 @@ function Station({
 
 /** 路線図が見えなくなったときの帯。前日・翌日に移り、真ん中を押すと路線図に戻る。 */
 function DayBar({
+  ref,
   day,
   n,
   color,
@@ -205,6 +208,7 @@ function DayBar({
   onSelect,
   onShowAll,
 }: {
+  ref: RefObject<HTMLDivElement | null>;
   day: Day;
   n: number;
   color: string;
@@ -218,12 +222,13 @@ function DayBar({
     "grid size-tap shrink-0 place-items-center rounded-full text-ink hover:bg-mist disabled:text-ink-3";
   return (
     <div
+      ref={ref}
       inert={!visible}
-      className={`fixed inset-x-0 top-0 z-20 border-b border-rule bg-paper transition-transform duration-200 motion-reduce:transition-none ${
+      className={`fixed inset-x-0 top-0 z-20 h-day-bar border-b border-rule bg-paper transition-transform duration-200 motion-reduce:transition-none ${
         visible ? "translate-y-0" : "-translate-y-full"
       }`}
     >
-      <div className="mx-auto flex max-w-measure items-center gap-1 px-2 py-1">
+      <div className="mx-auto flex h-full max-w-measure items-center gap-1 px-2">
         <button
           type="button"
           aria-label="前の日"
@@ -238,19 +243,22 @@ function DayBar({
           onClick={onShowAll}
           className="flex min-h-tap min-w-0 flex-1 items-center justify-center gap-2 rounded-full hover:bg-mist"
         >
+          {/* 切符と半券: 何日目かを国の色の券に、全日数を半券に載せる。 */}
           <span
             style={{ "--country": color } as CSSProperties}
-            className="country-ink num grid size-[24px] shrink-0 place-items-center rounded-full bg-(--country-ink) text-xs font-bold text-paper"
+            className="country-ink flex shrink-0 overflow-hidden rounded-full border border-(--country-ink) text-xs leading-[22px] whitespace-nowrap"
           >
-            {n}
+            <span className="bg-(--country-ink) px-2 font-bold text-paper">
+              <span className="num">{n}</span>日目
+            </span>
+            <span className="px-2 text-ink-2">
+              全<span className="num">{total}</span>日
+            </span>
           </span>
           <span className="num text-sm whitespace-nowrap text-ink-2">
             {md} {wd}
           </span>
           <span className="truncate font-bold">{day.area}</span>
-          <span className="num text-xs whitespace-nowrap text-ink-2">
-            {n}/{total}
-          </span>
           <span className="sr-only">。日付の一覧を表示</span>
         </button>
         <button
@@ -267,8 +275,15 @@ function DayBar({
   );
 }
 
-/** True once the element has scrolled up and out of the viewport. */
-function useScrolledPast(ref: RefObject<HTMLElement | null>, enabled: boolean) {
+/**
+ * True once the element has scrolled up behind `cover`, the bar fixed at the top. The part
+ * under the bar is hidden by it, so the bar stays when a day's top is lined up just below it.
+ */
+function useScrolledPast(
+  ref: RefObject<HTMLElement | null>,
+  cover: RefObject<HTMLElement | null>,
+  enabled: boolean,
+) {
   const [past, setPast] = useState(false);
   useEffect(() => {
     const el = ref.current;
@@ -276,12 +291,18 @@ function useScrolledPast(ref: RefObject<HTMLElement | null>, enabled: boolean) {
       setPast(false);
       return;
     }
-    const observer = new IntersectionObserver(([entry]) =>
-      setPast(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0),
+    // 1px of slack for the fractional position the day's top lands on.
+    const inset = (cover.current?.offsetHeight ?? 0) + 1;
+    const observer = new IntersectionObserver(
+      ([entry]) =>
+        setPast(
+          !entry.isIntersecting && entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0),
+        ),
+      { rootMargin: `-${inset}px 0px 0px 0px` },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [ref, enabled]);
+  }, [ref, cover, enabled]);
   return past;
 }
 

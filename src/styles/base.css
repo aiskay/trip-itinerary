@@ -20,6 +20,13 @@
     }
   }
 
+  /* 旅程の画面で上に固定されるのは日付の帯だけ。日を替えたとき、その日の上端を帯のすぐ下に出す */
+  @media (max-width: 1023.98px) {
+    html:has(#day-panel) {
+      scroll-padding-top: var(--spacing-day-bar);
+    }
+  }
+
   body {
     min-height: 100dvh;
     /* 約物（括弧・読点）を詰める。日本語の UI 文字列が間延びしないように */

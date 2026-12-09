@@ -114,6 +114,29 @@ test("day tabs work with the keyboard and keep the day in the URL", async ({ pag
   await expect(page.getByRole("tabpanel")).toBeVisible();
 });
 
+test("the day bar stays while stepping through days, with each day's top just below it", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "the bar is the same on phones and tablets");
+  const days = (await tripDates(page)).length;
+  test.skip(days < 3, "needs three days to step twice");
+  await page.goto("./#plan/1");
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const next = page.getByRole("button", { name: "次の日" });
+  const head = page.locator("#day-panel > header");
+  for (const day of [2, 3]) {
+    await expect(next).toBeInViewport();
+    await next.click();
+    await expect(page).toHaveURL(new RegExp(`#plan/${day}$`));
+    await expect(head).toBeInViewport();
+    const hidden = await head.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return !el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 2));
+    });
+    expect(hidden, "the day's top is hidden behind the bar").toBe(false);
+  }
+});
+
 test("opens on today's day during the trip", async ({ page }, info) => {
   test.skip(info.project.name !== "390", "date logic does not depend on width");
   const dates = await tripDates(page);
