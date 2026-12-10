@@ -10,6 +10,12 @@ export type SyncMode = "loading" | "shared" | "offline" | "local";
 
 export const isEditable = (mode: SyncMode) => mode === "shared" || mode === "local";
 
+/** A note on how the page works (where edits are saved), shown with Note: its kind picks the icon. */
+export type NoteKind = SyncMode | "info";
+
+/** One note: a short fact, and an optional second line that qualifies it. */
+export type NoteContent = { kind: NoteKind; text: string; sub?: string };
+
 /** localStorage / IndexedDB name for one trip's data, e.g. `shiori:<title>:costs`. */
 export const storageKey = (trip: string, name: string) => `shiori:${trip}:${name}`;
 

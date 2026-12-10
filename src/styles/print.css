@@ -32,9 +32,25 @@
     display: none !important;
   }
 
-  /* 表紙は写真の上の白文字をやめ、紙の上の墨文字にする */
-  .scrim::after {
+  /* 表紙は写真と夜の色をやめ、紙の上の墨文字にする */
+  .hero {
+    min-height: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--color-ink);
+  }
+  .hero::after {
     display: none;
+  }
+  .hero > .hero-text {
+    padding: 0;
+    text-shadow: none;
+  }
+
+  /* 種類の札と国旗は色のまま刷る */
+  .tile,
+  .flag {
+    print-color-adjust: exact;
   }
 
   li,
@@ -50,11 +66,11 @@
     overflow-wrap: anywhere;
   }
 
-  /* 紙は白地（切り欠きも地の色で塗っているので白になる）。チケットは罫で囲む */
+  /* 紙は白地。カードは地の色との差が消えるので罫で囲む */
   :root {
     --color-ground: #ffffff;
   }
-  .ticket {
+  .card {
     border: 1px solid var(--color-rule);
   }
   /* 紙では動かさない（浮かび上がる途中の透明なまま刷られないように） */

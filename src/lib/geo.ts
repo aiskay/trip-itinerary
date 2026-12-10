@@ -1,5 +1,7 @@
-import type { Day, LngLat, MapArea, Stop, TransportMode, Trip } from "../types/trip";
-import { flightEndOf, stayOf } from "./stop";
+import type { Day, LngLat, MapArea, Photo, Stop, TransportMode, Trip } from "../types/trip";
+import { stopKind, type StopKind } from "./category";
+import { flightEndOf, flightOf, stayOf } from "./stop";
+import { elapsedMinutes, formatDate, formatDuration } from "./time";
 
 /**
  * Turns the itinerary into what the map draws: one point per distinct place and one leg
@@ -10,7 +12,16 @@ import { flightEndOf, stayOf } from "./stop";
 export type PointKind = "stay" | "airport" | "sight" | "stop";
 
 /** One stop at a point. `seq` is the stop's place in the whole itinerary, for sorting. */
-export type Visit = { day: number; time?: string; title: string; seq: number };
+export type Visit = {
+  day: number;
+  time?: string;
+  title: string;
+  seq: number;
+  /** What the stop is (its icon and colour on the map's pins and lists). */
+  kind: StopKind;
+  /** Minutes spent there (`place.stay`). */
+  stay?: number;
+};
 
 export type MapPoint = {
   id: string;
@@ -19,6 +30,8 @@ export type MapPoint = {
   name: string;
   /** Shorter name for the zoomed-out map: the city of an airport ("リマ"), else the name. */
   short: string;
+  /** The place's photo, for the day map's pins and list. */
+  photo?: Photo;
   visits: Visit[];
 };
 
@@ -32,6 +45,13 @@ export type MapLeg = {
   from: string;
   to: string;
   path: LngLat[];
+  /** The stops at either end: when the leg leaves and arrives. */
+  depart: { day: number; time?: string };
+  arrive: { day: number; time?: string };
+  /** The flight's number when the leg is one flight ("LA 2469"). */
+  flight?: string;
+  /** Minutes on the way: the flight's time, else the moves' durations added up (when all are known). */
+  duration?: number;
 };
 
 export type TripGeometry = { points: MapPoint[]; legs: MapLeg[] };
@@ -54,10 +74,10 @@ const MODE_RANK: TransportMode[] = [
 function position(
   trip: Trip,
   stop: Stop,
-): { coords: LngLat; kind: PointKind; name: string; short: string } | undefined {
+): { coords: LngLat; kind: PointKind; name: string; short: string; photo?: Photo } | undefined {
   if (stop.place?.coords) {
-    const { coords, name } = stop.place;
-    return { coords, kind: "sight", name, short: name };
+    const { coords, name, photo } = stop.place;
+    return { coords, kind: "sight", name, short: name, photo };
   }
   if (stop.at) return { coords: stop.at, kind: "stop", name: stop.title, short: stop.title };
   const stay = stayOf(trip, stop);
@@ -79,8 +99,9 @@ const key = ([lng, lat]: LngLat) => `${lng.toFixed(4)},${lat.toFixed(4)}`;
 export function tripGeometry(trip: Trip): TripGeometry {
   const points = new Map<string, MapPoint>();
   const legs: MapLeg[] = [];
-  let last: { id: string; coords: LngLat; day: number } | undefined;
+  let last: { id: string; coords: LngLat; day: number; stop: Stop } | undefined;
   let modes: TransportMode[] = [];
+  let minutes: (number | undefined)[] = [];
   let seq = 0;
 
   trip.days.forEach((day, i) => {
@@ -88,6 +109,7 @@ export function tripGeometry(trip: Trip): TripGeometry {
     for (const entry of day.entries) {
       if (entry.kind === "move") {
         modes.push(entry.mode);
+        minutes.push(entry.duration);
         continue;
       }
       const pos = position(trip, entry);
@@ -95,17 +117,28 @@ export function tripGeometry(trip: Trip): TripGeometry {
 
       const k = key(pos.coords);
       let point = points.get(k);
-      const visit = { day: dayNumber, time: entry.time, title: entry.title, seq: seq++ };
+      const visit: Visit = {
+        day: dayNumber,
+        time: entry.time,
+        title: entry.title,
+        seq: seq++,
+        kind: stopKind(trip, entry),
+        stay: entry.place?.stay,
+      };
       if (!point) {
         point = { id: `p${points.size}`, ...pos, visits: [visit] };
         points.set(k, point);
       } else {
         point.visits.push(visit);
+        const photo = point.photo ?? pos.photo;
         if (KIND_RANK[pos.kind] < KIND_RANK[point.kind]) Object.assign(point, pos);
+        point.photo = photo;
       }
 
       if (last && last.id !== point.id) {
         const mode = MODE_RANK.find((m) => modes.includes(m)) ?? "unknown";
+        const flight = mode === "flight" ? flightOf(trip, entry) : undefined;
+        const sameFlight = flight && flightOf(trip, last.stop)?.id === flight.id;
         legs.push({
           days: [...new Set([last.day, dayNumber])],
           mode,
@@ -113,10 +146,19 @@ export function tripGeometry(trip: Trip): TripGeometry {
           to: point.id,
           path:
             mode === "flight" ? greatCircle(last.coords, pos.coords) : [last.coords, pos.coords],
+          depart: { day: last.day, time: last.stop.time },
+          arrive: { day: dayNumber, time: entry.time },
+          flight: sameFlight ? flight.number : undefined,
+          duration: sameFlight
+            ? elapsedMinutes(flight.from, flight.to)
+            : minutes.length > 0 && minutes.every((m) => m !== undefined)
+              ? minutes.reduce((a, b) => a + b, 0)
+              : undefined,
         });
       }
-      last = { id: point.id, coords: point.coords, day: dayNumber };
+      last = { id: point.id, coords: point.coords, day: dayNumber, stop: entry };
       modes = [];
+      minutes = [];
     }
   });
 
@@ -177,7 +219,8 @@ export function boundsOf(coords: LngLat[]): [LngLat, LngLat] | undefined {
   return span(shifted) < span(plain) ? shifted : plain;
 }
 
-function contains([[w, s], [e, n]]: [LngLat, LngLat], [lng, lat]: LngLat) {
+/** Whether a point lies inside a box (west-south, east-north). */
+export function contains([[w, s], [e, n]]: [LngLat, LngLat], [lng, lat]: LngLat) {
   return lng >= w && lng <= e && lat >= s && lat <= n;
 }
 
@@ -188,9 +231,12 @@ export function pointsOfDay(geometry: TripGeometry, day: number) {
   return geometry.points.filter((p) => p.visits.some((v) => v.day === day));
 }
 
-/** Points inside an area. */
-export function pointsIn(geometry: TripGeometry, area: MapArea) {
-  return geometry.points.filter((p) => contains(area.bounds, p.coords));
+/**
+ * The box a day's map is framed on: the day's own stops, since the area around it (a whole city
+ * region) is far wider than a day spent in one park. The area only frames a day with no stop.
+ */
+export function dayFrame(geometry: TripGeometry, day: number, area?: { bounds: [LngLat, LngLat] }) {
+  return boundsOf(pointsOfDay(geometry, day).map((p) => p.coords)) ?? area?.bounds;
 }
 
 /**
@@ -208,8 +254,7 @@ export function areaOfDay(trip: Trip, geometry: TripGeometry, day: Day, dayNumbe
 }
 
 /* ---------- 重なりをほどく ----------
- * 縮尺ごとに、画面上で近い点を 1 つの点にまとめ、線はまとめた点どうしを結び直す。
- * 同じ 2 点を結ぶ線（往復の便、行きと帰りの車）は 1 本にする。
+ * 縮尺ごとに、画面上で近い点を 1 つの点にまとめる（地図の線は TripMap がまとめた点どうしを結び直す）。
  */
 
 /** Which point names a group: an airport gives its city, then a sight, a stay, a stop. */
@@ -223,11 +268,6 @@ export type MapGroup = {
   label: string;
   members: MapPoint[];
 };
-
-/** How a leg is drawn: flights dashed, walks dotted, everything else as a solid line. */
-export type LegLine = "air" | "foot" | "ground";
-
-export type GroupedLeg = { days: number[]; mode: LegMode; line: LegLine; path: LngLat[] };
 
 /** Web Mercator pixel position at the zoom (MapLibre's 512px tiles). */
 function pixel([lng, lat]: LngLat, zoom: number) {
@@ -298,47 +338,124 @@ export function groupPoints(
   });
 }
 
-const modeRank = (mode: LegMode) => {
-  const i = MODE_RANK.indexOf(mode as TransportMode);
-  return i < 0 ? MODE_RANK.length : i;
-};
+/* ---------- 地図の 2 つの見方 ----------
+ * 旅のルート: 飛行機と、地域をまたぐ列車・長いバスや船だけ。番号は旅全体の移動の順。
+ * 日ごとの予定: その日に訪れる地点だけ。番号は訪れる順で、シートの一覧と同じ。
+ */
 
-const legLine = (mode: LegMode): LegLine =>
-  mode === "flight" ? "air" : mode === "walk" || mode === "unknown" ? "foot" : "ground";
-
-/** Legs between groups: legs inside one group vanish, legs joining the same two groups merge. */
-export function groupLegs(legs: MapLeg[], groups: MapGroup[]): GroupedLeg[] {
-  const groupOf = new Map<string, MapGroup>();
-  for (const group of groups) for (const member of group.members) groupOf.set(member.id, group);
-  const merged = new Map<string, GroupedLeg>();
-  for (const leg of legs) {
-    const a = groupOf.get(leg.from);
-    const b = groupOf.get(leg.to);
-    if (!a || !b || a === b) continue;
-    const line = legLine(leg.mode);
-    const k = [[a.id, b.id].sort().join("-"), line].join(":");
-    const known = merged.get(k);
-    if (known) {
-      known.days = [...new Set([...known.days, ...leg.days])];
-      if (modeRank(leg.mode) < modeRank(known.mode)) known.mode = leg.mode;
-      continue;
-    }
-    merged.set(k, {
-      days: [...leg.days],
-      mode: leg.mode,
-      line,
-      path: leg.mode === "flight" ? greatCircle(a.coords, b.coords) : [a.coords, b.coords],
-    });
-  }
-  return [...merged.values()];
+/** Kilometres between two positions along the earth's surface. */
+export function distanceKm([l1, p1]: LngLat, [l2, p2]: LngLat) {
+  const rad = Math.PI / 180;
+  const a =
+    Math.sin(((p2 - p1) * rad) / 2) ** 2 +
+    Math.cos(p1 * rad) * Math.cos(p2 * rad) * Math.sin(((l2 - l1) * rad) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(a));
 }
 
-/** The lowest zoom (in half steps, from `from`) at which the point has a group to itself. */
-export function zoomToSeparate(points: MapPoint[], id: string, from: number, max = 18) {
-  // Labels do not matter here, so no areas are passed.
-  for (let z = from; z < max; z += 0.5) {
-    const group = groupPoints(points, z).find((g) => g.members.some((m) => m.id === id));
-    if (group && group.members.length === 1) return z;
+/** A leg on the route view, numbered across the whole trip (1, 2, 3…). */
+export type RouteLeg = MapLeg & { n: number };
+
+/** How far (straight line) a train, bus or boat must go to count as a move between places. */
+const MIN_KM: Partial<Record<LegMode, number>> = { train: 15, bus: 40, boat: 40 };
+
+/**
+ * The big moves: every flight, trains of 15 km or more (a valley railway, not a city tram), and
+ * buses or boats of 40 km or more. Taxis, cars, walks and trams stay on the day maps.
+ */
+export function routeLegs(geometry: TripGeometry): RouteLeg[] {
+  const at = new Map(geometry.points.map((p) => [p.id, p.coords]));
+  return geometry.legs
+    .filter((leg) => {
+      if (leg.mode === "flight") return true;
+      const min = MIN_KM[leg.mode];
+      if (min === undefined) return false;
+      const a = at.get(leg.from);
+      const b = at.get(leg.to);
+      return !!a && !!b && distanceKm(a, b) >= min;
+    })
+    .map((leg, i) => ({ ...leg, n: i + 1 }));
+}
+
+/**
+ * Areas worth zooming the route view to: those that hold three or more of the big moves end to
+ * end, but not all of them (that would be the whole route again). ペルーとボリビア, not クスコ.
+ */
+export function routeAreas(geometry: TripGeometry, areas: MapArea[]) {
+  const legs = routeLegs(geometry);
+  const at = new Map(geometry.points.map((p) => [p.id, p.coords]));
+  const holds = (area: MapArea, id: string) => {
+    const c = at.get(id);
+    return !!c && contains(area.bounds, c);
+  };
+  return areas.filter((area) => {
+    const inside = legs.filter((l) => holds(area, l.from) && holds(area, l.to)).length;
+    return inside >= 3 && inside < legs.length;
+  });
+}
+
+/**
+ * The name a point goes by on the route view and in its list: an airport by its city, a hotel
+ * by the smallest map area around it (クスコ), anything else by its own name.
+ */
+/** placeName by point id; empty for an id not on the map. */
+export function pointName(geometry: TripGeometry, id: string, areas: MapArea[] = []) {
+  const point = geometry.points.find((p) => p.id === id);
+  return point ? placeName(point, areas) : "";
+}
+
+export function placeName(point: MapPoint, areas: MapArea[] = []) {
+  if (point.kind !== "stay") return point.short;
+  const area = areas
+    .filter((a) => contains(a.bounds, point.coords))
+    .sort((a, b) => size(a.bounds) - size(b.bounds))[0];
+  return area?.name ?? point.short;
+}
+
+/** One numbered stop of a day: its point, its visit and its number in the day's order. */
+export type DayStop = { point: MapPoint; visit: Visit; n: number };
+
+/** The positioned stops of a day, in order, numbered from 1. */
+export function dayStops(geometry: TripGeometry, day: number): DayStop[] {
+  return geometry.points
+    .flatMap((point) =>
+      point.visits.filter((v) => v.day === day).map((visit) => ({ point, visit })),
+    )
+    .sort((a, b) => a.visit.seq - b.visit.seq)
+    .map((stop, i) => ({ ...stop, n: i + 1 }));
+}
+
+/** The day's own moves: both ends visited that day, flights left out (they belong to the route). */
+export function dayLegs(geometry: TripGeometry, day: number) {
+  const visited = new Set(pointsOfDay(geometry, day).map((p) => p.id));
+  return geometry.legs.filter(
+    (leg) =>
+      leg.mode !== "flight" &&
+      leg.days.includes(day) &&
+      visited.has(leg.from) &&
+      visited.has(leg.to),
+  );
+}
+
+/** Numbers of a group of stops, short: "2", "2–3", "2–4", "2,7". */
+export function numberLabel(numbers: number[]) {
+  const sorted = [...new Set(numbers)].sort((a, b) => a - b);
+  const runs: [number, number][] = [];
+  for (const n of sorted) {
+    const run = runs.at(-1);
+    if (run && n === run[1] + 1) run[1] = n;
+    else runs.push([n, n]);
   }
-  return max;
+  return runs.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(",");
+}
+
+/** Id of a route leg in the map's selection (point ids are "p0", "p1"…). */
+export const legKey = (n: number) => `leg-${n}`;
+
+/** When a route leg leaves, its flight and how long it takes ("4月25日（日） 08:35", "OB 302", "1時間"), set apart by ideographic spaces. */
+export function legSummary(trip: Trip, leg: MapLeg) {
+  const date = trip.days[leg.depart.day - 1]?.date;
+  const when = [date && formatDate(date), leg.depart.time].filter(Boolean).join(" ");
+  return [when, leg.flight, leg.duration !== undefined && formatDuration(leg.duration)]
+    .filter(Boolean)
+    .join("　");
 }

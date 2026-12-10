@@ -1,5 +1,5 @@
 // サンプル: 架空の旅程。宿・料金・レートは説明用の値で、事実ではない。
-// 便はすべて実在するが、時刻は2026年の時刻表をもとにした目安（要確認）。
+// 便はすべて実在するが、時刻は2026年の時刻表をもとにした目安（画面の上の帯で「便の時刻は目安」と伝える）。
 import type { LngLat, Trip } from "@shiori/types/trip";
 import cusco from "./images/cusco.jpg?photo";
 import { machuPicchuRoute, uyuniTourRoute } from "./paths";
@@ -39,25 +39,23 @@ const MACHU_PICCHU_STATION = {
 };
 
 export default {
-  title: "塩湖と天空都市",
-  region: "ペルー、ボリビア、ロサンゼルス",
+  title: "ウユニ塩湖とLA",
+  // 天空の鏡＝ウユニ塩湖、天使の街＝ロサンゼルス（どちらも定着した呼び名）
+  region: "天空の鏡から、天使の街へ",
   sample: true,
   homeTimeZone: TOKYO,
-  // 国旗の色は簡略化した図案用の値。インクは白地で 4.5:1 以上になる色を選ぶ。
+  // 国旗の色は簡略化した図案用の値（各日の見出しの地名の右に出る）。
   countries: {
     ペルー: {
-      ink: "#d91023",
       flag: { layout: "vertical", colors: ["#d91023", "#ffffff", "#d91023"] },
     },
     ボリビア: {
-      ink: "#007a33",
       flag: { layout: "horizontal", colors: ["#da291c", "#f4e400", "#007a33"] },
     },
     アメリカ: {
-      ink: "#24489a",
       flag: { layout: "canton", colors: ["#b31942", "#ffffff", "#0a3161"] },
     },
-    日本: { ink: "#bc002d", flag: { layout: "disc", colors: ["#ffffff", "#bc002d"] } },
+    日本: { flag: { layout: "disc", colors: ["#ffffff", "#bc002d"] } },
   },
   cover: {
     image: salarHexagons,
@@ -1172,7 +1170,6 @@ export default {
         time: "18:10",
         timeZone: NEW_YORK,
       },
-      unconfirmed: true,
     },
     {
       id: "la2469",
@@ -1187,7 +1184,6 @@ export default {
         timeZone: NEW_YORK,
       },
       to: { airport: "リマ", code: "LIM", date: "2027-04-24", time: "06:55", timeZone: LIMA },
-      unconfirmed: true,
     },
     {
       id: "la2400",
@@ -1202,7 +1198,6 @@ export default {
         timeZone: LA_PAZ,
       },
       note: "4月24日の深夜（日付が変わって25日）に出発する。",
-      unconfirmed: true,
     },
     {
       id: "ob302",
@@ -1216,7 +1211,6 @@ export default {
         timeZone: LA_PAZ,
       },
       to: { airport: "ウユニ", code: "UYU", date: "2027-04-25", time: "09:35", timeZone: LA_PAZ },
-      unconfirmed: true,
     },
     {
       id: "ob303",
@@ -1230,7 +1224,6 @@ export default {
         time: "11:05",
         timeZone: LA_PAZ,
       },
-      unconfirmed: true,
     },
     {
       id: "av104",
@@ -1245,7 +1238,6 @@ export default {
       },
       to: { airport: "クスコ", code: "CUZ", date: "2027-04-27", time: "16:05", timeZone: LIMA },
       note: "運航は月・火・木・土。",
-      unconfirmed: true,
     },
     {
       id: "la2008",
@@ -1253,7 +1245,6 @@ export default {
       number: "LA 2008",
       from: { airport: "クスコ", code: "CUZ", date: "2027-05-01", time: "11:20", timeZone: LIMA },
       to: { airport: "リマ", code: "LIM", date: "2027-05-01", time: "12:55", timeZone: LIMA },
-      unconfirmed: true,
     },
     {
       id: "la2476",
@@ -1268,7 +1259,6 @@ export default {
         timeZone: LOS_ANGELES,
       },
       note: "木曜は運航しない。",
-      unconfirmed: true,
     },
     {
       id: "aa27",
@@ -1290,7 +1280,6 @@ export default {
         timeZone: TOKYO,
       },
       note: "日付変更線を越えるため、到着は翌日。",
-      unconfirmed: true,
     },
   ],
 
@@ -1383,7 +1372,6 @@ export default {
     LAX: [-118.40853, 33.94159],
   },
 
-  flightsNote: "時刻は2026年の時刻表をもとにした目安。予約時に確認する。",
   airportWebsites: {
     HND: "https://tokyo-haneda.com/",
     JFK: "https://www.jfkairport.com/",

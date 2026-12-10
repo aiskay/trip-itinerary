@@ -1,23 +1,33 @@
-import { Check, Plus } from "lucide-react";
+import { Check, Plus, Wallet } from "lucide-react";
 import { useState } from "react";
 import { LABEL_MAX } from "../lib/cost-edits";
 import { currencyParts, formatMoney, formatYen, toYen, unitName } from "../lib/money";
 import { sortByOrder, useReorder } from "../lib/reorder";
 import { useCostEdits } from "../lib/shared-costs";
-import { isEditable, type SyncMode } from "../lib/sync";
+import { isEditable, type NoteContent, type SyncMode } from "../lib/sync";
 import { formatYearDate } from "../lib/time";
 import type { BudgetItem, Money, Trip } from "../types/trip";
-import { BLOCK_TITLE, FIELD, FIELD_INPUT, SUBMIT, TAP_LINK } from "./classes";
+import { FIELD, FIELD_INPUT, SUBMIT, TAP_LINK } from "./classes";
+import { SectionHead } from "./Tile";
 import { RemoveButton, Unconfirmed } from "./Marks";
 import { ReorderHandle } from "./Reorder";
+import { Note } from "./Note";
 
 type Row = BudgetItem & { id: string };
 
-const SAVE_NOTE: Record<SyncMode, string> = {
-  loading: "読み込み中。",
-  shared: "追加・削除・並び替えは同行者全員に反映される。",
-  offline: "通信がないため、最後に読み込んだ一覧を表示。編集は通信が戻ってから。",
-  local: "追加・削除・並び替えは、この端末にだけ保存（この公開先では共有できない）。",
+const SAVE_NOTE: Record<SyncMode, NoteContent> = {
+  loading: { kind: "loading", text: "読み込み中" },
+  shared: { kind: "shared", text: "追加・削除・並び替えは同行者全員に反映" },
+  offline: {
+    kind: "offline",
+    text: "通信がないため、最後に読み込んだ一覧を表示",
+    sub: "編集は通信が戻ってから",
+  },
+  local: {
+    kind: "local",
+    text: "追加・削除・並び替えは、この端末にだけ保存",
+    sub: "この公開先では共有できない",
+  },
 };
 
 /**
@@ -64,24 +74,26 @@ export function Costs({ trip, budget }: { trip: Trip; budget: NonNullable<Trip["
   };
 
   return (
-    <section className="mt-8" aria-labelledby="costs-heading">
-      <h3 id="costs-heading" className={BLOCK_TITLE}>
-        費用
-      </h3>
-      <p className="mt-1 text-sm text-ink-2">
-        {formatYearDate(budget.asOf)}時点のレートで換算。
-        <span className="print:hidden">{SAVE_NOTE[mode]}</span>
-      </p>
-      <ul className="mt-3 flex flex-wrap gap-2 text-sm">
-        {budget.rates.map((rate) => (
-          <li key={rate.currency} className="num rounded-full bg-paper px-3 py-1">
-            1{unitName(rate.currency)}＝{rate.yen}円
-          </li>
-        ))}
-      </ul>
-      <div className="mt-3 rounded-lg bg-paper px-4 pt-1 pb-4">
+    <section aria-labelledby="costs-heading">
+      <SectionHead icon={Wallet} id="costs-heading" lang="en" title="Costs" count={rows.length} />
+      <Note {...SAVE_NOTE[mode]} className="section-note print:hidden" />
+      <div className="card">
+        <p lang="en" className="total-label">
+          Total
+        </p>
+        <p className="total">
+          <span className="big num">{formatYen(total)}</span>
+        </p>
+        <p className="mt-1 text-sm text-ink-2">{formatYearDate(budget.asOf)}時点のレートで換算。</p>
+        <ul className="rates">
+          {budget.rates.map((rate) => (
+            <li key={rate.currency} className="num">
+              1{unitName(rate.currency)}＝{rate.yen}円
+            </li>
+          ))}
+        </ul>
         {/* 3 列（項目 / 金額 / 削除）。金額は円を大きく、現地通貨をその下に小さく出す。 */}
-        <table className="w-full table-fixed border-collapse text-left">
+        <table className="mt-3 w-full table-fixed border-collapse text-left">
           <colgroup>
             {editable && <col className="w-[36px] print:hidden" />}
             <col />
@@ -152,18 +164,6 @@ export function Costs({ trip, budget }: { trip: Trip; budget: NonNullable<Trip["
               );
             })}
           </tbody>
-          <tfoot>
-            <tr>
-              {editable && <td className="print:hidden" />}
-              <th scope="row" className="pt-4 pr-3 text-right font-bold">
-                合計
-              </th>
-              <td className="num pt-4 text-right text-lg font-bold whitespace-nowrap">
-                {formatYen(total)}
-              </td>
-              {editable && <td className="print:hidden" />}
-            </tr>
-          </tfoot>
         </table>
         {editable && (
           <AddCost

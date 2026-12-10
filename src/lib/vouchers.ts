@@ -8,6 +8,7 @@ import {
   useSharedRefresh,
   writeJson,
   type SyncMode,
+  type NoteContent,
 } from "./sync";
 import {
   isVoucherList,
@@ -255,15 +256,26 @@ export function useVouchers(trip: string) {
 
 export type Vouchers = ReturnType<typeof useVouchers>;
 
-/** 予約の画面の上に 1 回だけ出す、保存先の説明。 */
-export function voucherNote({ mode, reason }: Vouchers) {
+/** 予約の画面の上に 1 回だけ出す、保存先の説明（Note で出す）。 */
+export function voucherNote({ mode, reason }: Vouchers): NoteContent | undefined {
   if (mode === "shared")
-    return "バウチャー・QR は同行者全員で共有（閲覧はサインインした同行者だけ）。";
+    return {
+      kind: "shared",
+      text: "バウチャー・QR は同行者全員で共有",
+      sub: "見られるのはサインインした同行者だけ",
+    };
   if (mode === "offline")
-    return "通信がないため、保存済みのバウチャー・QR だけを表示。追加と削除は通信が戻ってから。";
-  if (mode === "local" && reason === "no-access") {
-    return "バウチャー・QR はこの端末にだけ保存（閲覧制限を設定すると全員で共有できる）。";
-  }
-  if (mode === "local") return "バウチャー・QR はこの端末にだけ保存。";
-  return "";
+    return {
+      kind: "offline",
+      text: "通信がないため、保存済みのバウチャー・QR だけを表示",
+      sub: "追加と削除は通信が戻ってから",
+    };
+  if (mode === "local" && reason === "no-access")
+    return {
+      kind: "local",
+      text: "バウチャー・QR はこの端末にだけ保存",
+      sub: "閲覧制限を設定すると全員で共有できる",
+    };
+  if (mode === "local") return { kind: "local", text: "バウチャー・QR はこの端末にだけ保存" };
+  return undefined;
 }

@@ -24,14 +24,23 @@ function background({ layout, colors }: Flag): string {
   }
 }
 
-/** A small flag beside the country name. Decorative: the name next to it says the same. */
-export function FlagMark({ flag }: { flag: Flag }) {
+/**
+ * The day's flag beside its place name (30×20px), or the country's emblem in its place.
+ * Decorative: the country is named in the line under the heading.
+ */
+export function CountryMark({ flag, emblem }: { flag?: Flag; emblem?: string }) {
+  if (emblem) {
+    return (
+      <img
+        src={emblem}
+        alt=""
+        width={28}
+        height={28}
+        className="emblem ml-3 inline-block size-[28px] align-[-0.2em] [print-color-adjust:exact]"
+      />
+    );
+  }
+  if (!flag) return null;
   const style: CSSProperties = { background: background(flag) };
-  return (
-    <span
-      aria-hidden
-      style={style}
-      className="inline-block h-[14px] w-[21px] shrink-0 rounded-[3px] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.12)] [print-color-adjust:exact]"
-    />
-  );
+  return <span aria-hidden style={style} className="flag" />;
 }

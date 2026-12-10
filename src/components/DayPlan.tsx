@@ -1,8 +1,8 @@
-import { BedDouble, BookOpen, Clock, Map as MapIcon, Mountain, Ticket } from "lucide-react";
-import type { CSSProperties, Ref } from "react";
+import { BookOpen, ChevronRight, Clock, Map as MapIcon, Mountain } from "lucide-react";
+import type { ReactNode, Ref } from "react";
+import { CATEGORY_OF, stopKind } from "../lib/category";
 import { placeFacts } from "../lib/place";
 import { routeHref } from "../lib/route";
-import { stampColors, stampTilt } from "../lib/stamps";
 import { bookingOf, flightEndOf, flightOf, stayOf } from "../lib/stop";
 import {
   clockIn,
@@ -13,24 +13,22 @@ import {
   formatDuration,
   nextEntryIndex,
   offsetLabel,
-  shortDate,
+  todayIn,
   zoneName,
 } from "../lib/time";
-import type { Day, Entry, Move, Place, Rate, Stop, Trip } from "../types/trip";
-import { ACTION, COLUMN, ICON_ACTION } from "./classes";
+import type { Day, Entry, Flight, Move, Rate, Stop, Trip } from "../types/trip";
+import { CountryMark } from "./Flag";
 import { MapLink, SiteLink, Unconfirmed, UnconfirmedNote } from "./Marks";
 import { MODES } from "./modes";
-import { FlagMark } from "./Flag";
-import { CreditedPhoto } from "./Photo";
-
-/** Two columns shared by tickets, legs and the "いま" mark: stub (time) | body. */
-const COLS = "grid grid-cols-[var(--spacing-stub)_minmax(0,1fr)]";
+import { Photo, PhotoCredit } from "./Photo";
+import { EM } from "./kinds";
+import { Tile } from "./Tile";
 
 type Props = {
   trip: Trip;
   day: Day;
   number: number;
-  /** For the "いま" mark. Omitted when printing every day (the mark is not printed). */
+  /** For the rail's done / next marks and the "Now" line. Omitted when printing every day. */
   now?: number;
   /** Panel id/label wiring for the day tabs; omitted when printing every day. */
   tabbed?: boolean;
@@ -39,25 +37,35 @@ type Props = {
   ref?: Ref<HTMLElement>;
 };
 
-type Row = { kind: "entry"; entry: Entry; index: number } | { kind: "now"; now: number };
+/** Where an entry stands on the rail: past (filled dot), the next stop (ring), or later (grey diamond). */
+type State = "done" | "next" | "later";
+
+type Row =
+  | { kind: "entry"; entry: Entry; index: number; state: State }
+  | { kind: "now"; now: number };
 
 /**
- * 1 日の旅程。見出しの横にその日の国のスタンプを押し、予定は 1 枚ずつのチケット、
- * 移動はチケットの間の点線と乗り物の札で示す。
+ * 1 日の旅程。左のレールに予定が並び、済んだ予定は塗りの丸、次の予定は輪、先の予定は灰色の菱形。
+ * 予定は種類の札を載せたカード、移動はレールの上の乗り物の丸と 1 行の文。
  */
 export function DayPlan({ trip, day, number, now, tabbed = false, mapHref, ref }: Props) {
   const nextIndex = now === undefined ? -1 : nextEntryIndex(day, now);
+  const past = now !== undefined && todayIn(day.timeZone, now) > day.date;
   const diff = differenceFromHome(day.timeZone, trip.homeTimeZone, day.date);
   const rates = trip.budget?.rates ?? [];
   const headingId = `day-${number}-heading`;
-  const color = stampColors(trip.days, trip.countries)[number - 1];
   const country = day.country ? trip.countries?.[day.country] : undefined;
 
+  const stateOf = (index: number): State => {
+    if (past) return "done";
+    if (nextIndex < 0) return "later";
+    return index < nextIndex ? "done" : index === nextIndex ? "next" : "later";
+  };
   const arriving = overnightFlight(trip, day);
   const rows: Row[] = [];
   day.entries.forEach((entry, index) => {
     if (index === nextIndex && now !== undefined) rows.push({ kind: "now", now });
-    rows.push({ kind: "entry", entry, index });
+    rows.push({ kind: "entry", entry, index, state: stateOf(index) });
   });
   if (nextIndex === day.entries.length && now !== undefined) rows.push({ kind: "now", now });
 
@@ -68,61 +76,42 @@ export function DayPlan({ trip, day, number, now, tabbed = false, mapHref, ref }
       role={tabbed ? "tabpanel" : undefined}
       aria-labelledby={tabbed ? `day-tab-${number}` : headingId}
       data-print="day"
-      style={{ "--country": color } as CSSProperties}
-      className={`country-ink ${COLUMN} pt-6 pb-12 lg:mx-0 lg:pt-0`}
+      className="pb-12 md:mx-auto md:max-w-measure lg:mx-0 lg:max-w-none"
     >
-      <header className="day-head mb-4 rounded-xl p-4 md:p-6">
-        <div className="flex items-start gap-4">
-          <div className="min-w-0 flex-1">
-            <p aria-hidden className="num flex flex-wrap items-center gap-x-3 text-sm font-bold">
-              <span>{number}日目</span>
-              <span className="text-ink-2">{formatDate(day.date)}</span>
-            </p>
-            <h2 id={tabbed ? undefined : headingId} className="mt-1 text-2xl font-bold">
-              <span className="sr-only">{dayLabel(number, day.date)} </span>
-              {day.area}
-            </h2>
-            {day.country && (
-              <p className="mt-2 flex items-center gap-2 text-sm font-bold">
-                {country?.emblem ? (
-                  // Decorative: the name next to it says the same.
-                  <img
-                    src={country.emblem}
-                    alt=""
-                    width={28}
-                    height={28}
-                    className="size-[28px] shrink-0 [print-color-adjust:exact]"
-                  />
-                ) : (
-                  country?.flag && <FlagMark flag={country.flag} />
-                )}
-                {day.country}
-              </p>
-            )}
-          </div>
-          <Stamp key={number} day={day} number={number} />
-        </div>
-        {day.summary && <p className="mt-3">{day.summary}</p>}
-        <ul className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-          <li className="inline-flex items-center gap-1 rounded-full bg-mist px-3 py-1">
-            <Clock size={12} aria-hidden className="text-ink-2" />
-            <span>
-              現地時間 <span className="num font-bold">{offsetLabel(day.timeZone, day.date)}</span>
-              {diff && <span className="text-ink-2">（{diff}）</span>}
-            </span>
+      <header className="day-head">
+        <h2 id={tabbed ? undefined : headingId}>
+          <span className="sr-only">{dayLabel(number, day.date)} </span>
+          {day.area}
+          <CountryMark flag={country?.flag} emblem={country?.emblem} />
+        </h2>
+        <p className="day-meta">
+          {/* On screen the chosen tab says which day it is; on paper there are no tabs. */}
+          <b lang="en" aria-hidden className="print-only">
+            Day {number}
+          </b>
+          <span aria-hidden className="num">
+            {formatDate(day.date)}
+          </span>
+          {day.country && <span>{day.country}</span>}
+        </p>
+        {day.summary && <p className="day-summary">{day.summary}</p>}
+        <ul className="chips">
+          <li className="chip">
+            <Clock size={EM} aria-hidden />
+            <span lang="en">Local time</span>
+            <b className="num">{offsetLabel(day.timeZone, day.date)}</b>
+            {diff && <span>（{diff}）</span>}
           </li>
           {day.altitude !== undefined && (
-            <li className="inline-flex items-center gap-1 rounded-full bg-mist px-3 py-1">
-              <Mountain size={12} aria-hidden className="text-ink-2" />
-              <span>
-                標高 <span className="num font-bold">{day.altitude.toLocaleString("ja-JP")}</span>m
-              </span>
+            <li className="chip">
+              <Mountain size={EM} aria-hidden />
+              標高<b className="num">{day.altitude.toLocaleString("ja-JP")}m</b>
             </li>
           )}
           {mapHref && (
             <li className="xl:hidden print:hidden">
-              <a href={mapHref} className={ACTION}>
-                <MapIcon size={14} aria-hidden className="text-ink-2" />
+              <a href={mapHref} className="chip link hit">
+                <MapIcon size={EM} aria-hidden />
                 この日の地図
               </a>
             </li>
@@ -130,12 +119,12 @@ export function DayPlan({ trip, day, number, now, tabbed = false, mapHref, ref }
         </ul>
       </header>
 
-      {/* Re-mounted per day so the tickets rise in again when another day is opened. */}
-      <ol key={number} className="rise flex flex-col">
-        {arriving && <MoveRow move={arriving} />}
+      {/* Re-mounted per day so the cards rise in again when another day is opened. */}
+      <ol key={number} className="tl rise">
+        {arriving && <MoveRow move={arriving} state={stateOf(0)} />}
         {rows.map((row) => {
           if (row.kind === "now") return <NowRow key="now" day={day} now={row.now} />;
-          const { entry, index } = row;
+          const { entry, index, state } = row;
           return entry.kind === "stop" ? (
             <StopRow
               key={index}
@@ -143,32 +132,15 @@ export function DayPlan({ trip, day, number, now, tabbed = false, mapHref, ref }
               stop={entry}
               day={day}
               rates={rates}
+              state={state}
               linkBooking={isFirstMention(day, index)}
             />
           ) : (
-            <MoveRow key={index} move={entry} />
+            <MoveRow key={index} move={entry} state={state} />
           );
         })}
       </ol>
-      <p className="mt-4 text-xs text-ink-2">
-        時刻はすべて現地時間。時間帯が異なる予定には時間帯名を併記。
-      </p>
     </section>
-  );
-}
-
-/**
- * その日のスタンプ。国名（機内泊の日は地域名）、日付、何日目かを入れる。国ごとに同じインクの色。
- * 見出しと同じことを伝える飾りなので、読み上げには出さない。日を開くたびに押し直す（key で作り直す）。
- */
-function Stamp({ day, number }: { day: Day; number: number }) {
-  const style = { "--tilt": `${stampTilt(number)}deg` } as CSSProperties;
-  return (
-    <span aria-hidden className="stamp" style={style}>
-      <span className="stamp-label">{day.country ?? day.area}</span>
-      <span className="num text-xl leading-none font-bold">{shortDate(day.date).md}</span>
-      <span className="text-xs leading-none">{number}日目</span>
-    </span>
   );
 }
 
@@ -198,85 +170,180 @@ function StopRow({
   stop,
   day,
   rates,
+  state,
   linkBooking,
 }: {
   trip: Trip;
   stop: Stop;
   day: Day;
   rates: Rate[];
+  state: State;
   linkBooking: boolean;
 }) {
+  const kind = stopKind(trip, stop);
   const otherZone = stop.timeZone !== day.timeZone ? stop.timeZone : undefined;
   const booking = linkBooking ? bookingOf(stop) : undefined;
-  const bookingLabel = stop.flight
-    ? "フライトの予約詳細"
-    : stop.stay
-      ? "ホテルの予約詳細"
-      : "予約詳細";
   const map = mapTarget(trip, stop);
+  const flight = flightOf(trip, stop);
+  const stay = stayOf(trip, stop);
+  const place = stop.place;
+  const facts = place ? placeFacts(place, rates) : [];
+  const checkingIn = stay && stay.checkIn.date === day.date && stop.time === stay.checkIn.time;
+
+  const sub: ReactNode[] = [];
+  if (state === "next") {
+    sub.push(
+      <span key="next" lang="en" className="is-next">
+        Next
+      </span>,
+    );
+  }
+  if (flight) {
+    sub.push(<span key="airline">{flight.airline}</span>);
+    sub.push(
+      <span key="number" className="num">
+        {flight.number}
+      </span>,
+    );
+  } else if (stay) {
+    sub.push(<span key="area">{stay.area}</span>);
+  }
+  if (place?.stay) {
+    sub.push(
+      <span key="stay">
+        所要時間 <b className="num">{formatDuration(place.stay)}</b>
+      </span>,
+    );
+  }
+  if (otherZone) sub.push(<span key="zone">{zoneName(otherZone, day.date)}の時刻</span>);
+
+  const links = [
+    booking && (
+      <a
+        key="booking"
+        href={routeHref({ view: "bookings", param: booking })}
+        className="more hit print:hidden"
+      >
+        予約詳細
+        <ChevronRight size={EM} aria-hidden />
+      </a>
+    ),
+    stop.guide && (
+      <a
+        key="guide"
+        href={routeHref({ view: "guide", param: stop.guide })}
+        className="more hit print:hidden"
+      >
+        <BookOpen size={EM} aria-hidden className="mr-1" />
+        ガイドを読む
+        <ChevronRight size={EM} aria-hidden />
+      </a>
+    ),
+    place?.website && <SiteLink key="site" href={place.website} name={place.name} />,
+  ].filter(Boolean);
+
   return (
-    <li className={`ticket ${COLS} my-1 rounded-lg bg-paper`}>
-      <span className="rounded-l-lg bg-mist px-1 pt-4 text-center">
-        {stop.time && (
-          <time
-            dateTime={`${day.date}T${stop.time}`}
-            className="num text-lg leading-none font-bold tracking-tight text-ink [font-stretch:110%]"
-          >
-            {stop.time}
-          </time>
-        )}
-      </span>
-      <div className="ticket-body min-w-0 px-4 pt-3 pb-4">
-        <div className="flex items-start gap-2">
-          <h3 className="min-w-0 flex-1 text-lg font-bold">{stop.title}</h3>
-          {(map || booking) && (
-            <span className="flex shrink-0 gap-2">
-              {map && <MapLink query={map.query} name={map.name} />}
-              {booking && (
-                <a
-                  href={routeHref({ view: "bookings", param: booking })}
-                  aria-label={bookingLabel}
-                  title={bookingLabel}
-                  className={`${ICON_ACTION} print:hidden`}
-                >
-                  {stop.stay ? (
-                    <BedDouble size={16} aria-hidden />
-                  ) : (
-                    <Ticket size={16} aria-hidden />
-                  )}
-                </a>
-              )}
-            </span>
+    <li className={`tl-stop is-${state}`}>
+      <span aria-hidden className="node" />
+      <article className="card" data-cat={CATEGORY_OF[kind]}>
+        <div className="card-head">
+          <Tile kind={kind} />
+          <div className="card-title">
+            <h3>{stop.title}</h3>
+            {sub.length > 0 && <p className="card-sub">{sub}</p>}
+          </div>
+          {stop.time && (
+            <time dateTime={`${day.date}T${stop.time}`} className="card-time">
+              {stop.time}
+            </time>
           )}
         </div>
-        {otherZone && <p className="text-xs text-ink-2">{zoneName(otherZone, day.date)}の時刻</p>}
-        {(stop.place?.stay || stop.unconfirmed) && (
-          <p className="mt-1 flex flex-wrap items-center gap-2">
-            {stop.place?.stay && (
-              <span className="inline-flex items-center gap-1 rounded-sm bg-mist px-2 text-xs leading-6 whitespace-nowrap">
-                <Clock size={12} aria-hidden className="text-ink-2" />
-                所要時間
-                <span className="num font-bold">{formatDuration(stop.place.stay)}</span>
-              </span>
-            )}
-            {stop.unconfirmed && <Unconfirmed />}
-          </p>
-        )}
-        {stop.note && <p className="mt-2">{stop.note}</p>}
-        {stop.place && <PlaceDetails place={stop.place} rates={rates} />}
-        {stop.guide && (
+        {stop.unconfirmed && (
           <p className="mt-2">
-            <a
-              href={routeHref({ view: "guide", param: stop.guide })}
-              className={`${ACTION} print:hidden`}
-            >
-              <BookOpen size={14} aria-hidden className="text-ink-2" />
-              ガイドを読む
-            </a>
+            <Unconfirmed />
           </p>
         )}
-      </div>
+        {flight && <FlightRows flight={flight} stop={stop} />}
+        {checkingIn && (
+          <dl className="rows">
+            <div>
+              <dt>チェックアウト</dt>
+              <dd className="num">
+                {formatDate(stay.checkOut.date)}
+                {stay.checkOut.time && ` ${stay.checkOut.time}`}
+              </dd>
+            </div>
+          </dl>
+        )}
+        {stop.note && <p className="card-text">{stop.note}</p>}
+        {place?.description && <p className="card-text">{place.description}</p>}
+        {place?.highlights && place.highlights.length > 0 && (
+          <ul className="points">
+            {place.highlights.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        )}
+        {facts.length > 0 && (
+          <dl className="rows">
+            {facts.map(([term, value]) => (
+              <div key={term}>
+                <dt>{term}</dt>
+                <dd className="num">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {place?.unconfirmed && (
+          <p className="mt-3 flex flex-wrap items-center gap-2">
+            <UnconfirmedNote />
+          </p>
+        )}
+        {(links.length > 0 || map) && (
+          <div className="card-foot">
+            {links.length > 0 && <div className="links">{links}</div>}
+            {map && <MapLink query={map.query} name={map.name} />}
+          </div>
+        )}
+        {place?.photo && (
+          <figure className="card-photo">
+            <Photo
+              photo={place.photo}
+              sizes="(min-width: 768px) 560px, calc(100vw - 60px)"
+              className="size-full"
+            />
+            <figcaption>
+              <PhotoCredit id={place.photo.credit} className="credit" />
+            </figcaption>
+          </figure>
+        )}
+      </article>
     </li>
+  );
+}
+
+/** 出発 and 到着 of a flight; the far end also gets its date and time (the near end's time is the card's). */
+function FlightRows({ flight, stop }: { flight: Flight; stop: Stop }) {
+  const arriving = stop.time === flight.to.time;
+  const end = (label: string, e: Flight["from"], far: boolean) => (
+    <div>
+      <dt>{label}</dt>
+      <dd>
+        {e.airport}
+        <span className="num ml-2 text-ink-2">{e.code}</span>
+        {far && (
+          <small className="num">
+            {formatDate(e.date)} {e.time}
+          </small>
+        )}
+      </dd>
+    </div>
+  );
+  return (
+    <dl className="rows">
+      {end("出発", flight.from, arriving)}
+      {end("到着", flight.to, !arriving)}
+    </dl>
   );
 }
 
@@ -299,30 +366,27 @@ function overnightFlight(trip: Trip, day: Day): Move | undefined {
   };
 }
 
-/** チケットとチケットの間: 点線（飛行機は破線）と乗り物の札。 */
-function MoveRow({ move }: { move: Move }) {
+/** 移動: レールの上の乗り物の丸と、1 行の文。 */
+function MoveRow({ move, state }: { move: Move; state: State }) {
   const { icon: Icon, name } = MODES[move.mode];
   return (
-    <li className={`leg ${move.mode === "flight" ? "leg-air" : ""} ${COLS} items-center`}>
-      <span className="flex justify-center py-1" aria-hidden>
-        <span className="relative z-[1] grid size-[28px] place-items-center rounded-full bg-paper text-ink-2">
-          <Icon size={14} />
-        </span>
+    <li
+      data-cat="move"
+      className={`tl-move is-${state === "done" ? "done" : "later"} ${move.mode === "flight" ? "leg-air" : ""}`}
+    >
+      <span aria-hidden className="move-icon">
+        <Icon size={EM} />
       </span>
-      <p className="min-w-0 py-2 text-sm text-ink-2">
+      <p>
         <span className="sr-only">移動: </span>
         {move.label ?? name}
-        {move.duration && (
-          <span className="num ml-2 inline-block rounded-sm bg-paper px-2 text-xs leading-5 font-bold whitespace-nowrap text-ink">
-            {formatDuration(move.duration)}
-          </span>
-        )}
+        {!!move.duration && <span className="dur">{formatDuration(move.duration)}</span>}
         {move.unconfirmed && (
           <span className="ml-2">
             <Unconfirmed />
           </span>
         )}
-        {move.note && <span className="mt-1 block">{move.note}</span>}
+        {move.note && <span className="move-note">{move.note}</span>}
       </p>
     </li>
   );
@@ -332,57 +396,12 @@ function MoveRow({ move }: { move: Move }) {
 function NowRow({ day, now }: { day: Day; now: number }) {
   const time = clockIn(day.timeZone, now);
   return (
-    <li className={`${COLS} items-center py-1`} data-print="hide">
-      <span className="num text-center text-sm font-bold text-accent">
-        <time>{time}</time>
+    <li className="tl-now is-done" data-print="hide">
+      <span className="now-pill">
+        <span lang="en">Now</span> <time>{time}</time>
+        <span className="sr-only">（現地時間）</span>
       </span>
-      <p className="flex items-center gap-2 text-sm font-bold text-accent">
-        いま<span className="sr-only">（現地時間 {time}）</span>
-        <span aria-hidden className="now-dot relative size-[8px] shrink-0 rounded-full bg-accent" />
-        <span aria-hidden className="-ml-2 h-[2px] flex-1 rounded-full bg-accent" />
-      </p>
+      <span aria-hidden className="now-line" />
     </li>
-  );
-}
-
-function PlaceDetails({ place, rates }: { place: Place; rates: Rate[] }) {
-  const facts = placeFacts(place, rates);
-  return (
-    <div className="mt-2 flex flex-col gap-2 empty:hidden">
-      {place.photo && (
-        <CreditedPhoto
-          photo={place.photo}
-          sizes="(min-width: 768px) 544px, calc(100vw - 112px)"
-          className="aspect-[16/9] w-full rounded-lg"
-        />
-      )}
-      {place.description && <p>{place.description}</p>}
-      {place.highlights && place.highlights.length > 0 && (
-        <ul className="flex flex-col gap-1">
-          {place.highlights.map((item) => (
-            <li key={item} className="flex gap-2">
-              <span aria-hidden className="mt-[0.7em] size-[6px] shrink-0 rounded-full bg-ink-2" />
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {facts.length > 0 && (
-        <dl className="grid grid-cols-[repeat(auto-fit,minmax(104px,1fr))] gap-2">
-          {facts.map(([term, value]) => (
-            <div key={term} className="rounded-md bg-mist px-3 py-1">
-              <dt className="text-xs text-ink-2">{term}</dt>
-              <dd className="num text-sm font-bold">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {(place.website || place.unconfirmed) && (
-        <p className="flex flex-wrap items-center gap-2">
-          {place.website && <SiteLink href={place.website} name={place.name} />}
-          {place.unconfirmed && <UnconfirmedNote />}
-        </p>
-      )}
-    </div>
   );
 }

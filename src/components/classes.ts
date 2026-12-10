@@ -3,8 +3,15 @@
 /** The reading column: padded on phones, centred on tablets, flush inside the PC grid. */
 export const COLUMN = "px-4 md:mx-auto md:max-w-measure md:px-0";
 
-/** Outer section of a view: 予約, ガイド, 情報. */
+/** A guide's own page (one place, read as an article). */
 export const VIEW_SECTION = `${COLUMN} pt-8 pb-12 lg:max-w-[880px] lg:pt-12`;
+
+/** Column of the list views (予約, ガイド): centred on tablets, wider on PC for two columns of cards. */
+const VIEW_BASE = "pb-12 md:mx-auto md:max-w-measure lg:pt-6";
+export const VIEW = `${VIEW_BASE} lg:max-w-[880px]`;
+
+/** 情報 is wider still on PC: its two columns hold the packing list and the costs table. */
+export const VIEW_WIDE = `${VIEW_BASE} lg:max-w-[1040px]`;
 
 /** Heading of a whole view (予約, ガイド, 情報, an area of the map). */
 export const VIEW_TITLE = "text-2xl font-bold";
@@ -22,10 +29,6 @@ export const ACTION =
 /** Accent text link that is still a 44px tap target. */
 export const TAP_LINK =
   "inline-flex min-h-tap items-center font-bold text-accent underline decoration-accent/40 decoration-1 underline-offset-[5px] hover:decoration-accent";
-
-/** A round icon button beside a heading (マップ, 予約詳細). Named by aria-label; 44px to the finger. */
-export const ICON_ACTION =
-  "hit grid size-8 shrink-0 place-items-center rounded-full bg-mist text-ink-2 hover:bg-mist-2 hover:text-ink";
 
 /** A text box with its label: the label is the grey box, the input inside is bare. */
 export const FIELD =

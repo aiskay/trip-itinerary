@@ -47,12 +47,14 @@ trips/<repo>/<slug>/
 frontend-design スキルを使い、旅先の素材・文化・風景から 1 色を選ぶ。
 
 - 由来を theme.css のコメントに書く。
-- 文字にも使うので、白地・`ground`（#e9edf1）・`mist`（#f2f4f7）の上で、コントラストを 4.5:1 以上にする: `vp run contrast "#rrggbb"`、`vp run contrast "#rrggbb" "#e9edf1"`、`vp run contrast "#rrggbb" "#f2f4f7"`
-- 地図の線にも使う。地図の背景（淡い灰色と水色）の上で見分けられる色にする。
+- **青・緑・紫の系統から選ぶ。** 宿泊は珊瑚、観光と食事は琥珀なので、赤・橙・黄を選ぶと移動と区別がつかない。
+- 文字にも使うので、白地・`ground`（#f2f3f5）・`mist`（#f4f5f7）の上で、コントラストを 4.5:1 以上にする: `vp run contrast "#rrggbb"`、`vp run contrast "#rrggbb" "#f2f3f5"`、`vp run contrast "#rrggbb" "#f4f5f7"`
+- 地図の線と表紙の夜の色にも使う。色付きの地図の背景（水の青、森の緑、砂色）の上で見分けられる色にする。
 - `--trip-accent-wash` は、アクセント色を白に 90% ほど混ぜた淡い色にする。
-- ダークモード用に、同じ色相で明るくした 3 色も `@media screen and (prefers-color-scheme: dark)` に書く。券（paper #2e3644）と mist（#394252）の上で 4.5:1 以上にする（docs/design-system.md「ダークモード」）。
-- 避ける色: クリーム地とテラコッタ、蛍光の緑、紫のグラデーション、紺と赤と白だけの配色（docs/design-system.md「使わないもの」）。
-- 訪れる国ごとに、`trip.ts` の `countries` にインクの色（国旗の色から、白・ground・mist の上で 4.5:1 以上）と国旗の形を書き、各日に `country` を書く（docs/content-and-data.md「国（countries）」）。
+- ダークモード用に、同じ色相で明るくした 3 色も `@media screen and (prefers-color-scheme: dark)` に書く。カード（paper #2c2e34）と mist（#373a41）の上で 4.5:1 以上にする（docs/design-system.md「旅ごとのアクセント色」）。
+- 避ける色: クリーム地とテラコッタ、蛍光の緑、紺と赤と白だけの配色（docs/design-system.md「旅ごとのアクセント色」）。
+- 訪れる国ごとに、`trip.ts` の `countries` に国旗の形と色を書き、各日に `country` を書く（docs/content-and-data.md「国（countries）」）。
+- 表紙の旅の名前は 2 行: `title` がタイトル（旅の目的地が分かる名前）、`region` がその下のサブタイトル。サブタイトルは地域名を並べるだけでなく、旅を表す短い一言にしてよい（例「天空の鏡から、天使の街へ」）。どちらも 1 行に収まる短さにする。
 
 ## 5. データを入れる
 

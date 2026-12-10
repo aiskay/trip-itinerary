@@ -2,45 +2,66 @@ import type { ExpressionSpecification, LayerSpecification, StyleSpecification } 
 
 /**
  * The base map: OpenFreeMap vector tiles (OpenMapTiles schema, OpenStreetMap data) drawn in
- * the itinerary's own quiet palette, so the route in the trip's accent is the loudest thing.
+ * the itinerary's own coloured palette (sea, woods, dry land and towns told apart).
  * OpenFreeMap needs no key or account. It is the only outside service the site uses.
  */
 export const TILE_HOST = "https://tiles.openfreemap.org";
 
-/** Colors of the base map. Kept muted: land and water close in value, labels in slate. */
+/**
+ * Colors of the base map: clear blue water, green woods and grass, sandy dry land, warm grey
+ * towns, labels in dark ink. Coloured so the reader can tell sea, mountains and cities apart;
+ * the route on top is in the trip's accent and the numbers in grey (see TripMap).
+ */
 const LIGHT = {
-  land: "#eef1f4",
-  water: "#c3d8e9",
-  waterText: "#46698a",
-  green: "#dfe9da",
+  land: "#f4f2ec",
+  water: "#8fcbef",
+  waterText: "#1f5f8c",
+  green: "#c6e3b0",
+  grass: "#dcedc8",
+  farm: "#ebefd3",
+  sand: "#f1e2bb",
+  rock: "#e3ddd2",
+  wetland: "#cfe8dc",
   ice: "#ffffff",
-  town: "#e5e9ef",
-  building: "#dbe1e8",
+  town: "#ece5d9",
+  building: "#e1d6c6",
   road: "#ffffff",
-  roadCase: "#cfd6df",
-  rail: "#a9b3c0",
-  border: "#8d99aa",
-  text: "#2e394d",
-  textSoft: "#5f697b",
+  roadCase: "#d8cdbd",
+  highway: "#ffd98c",
+  highwayCase: "#e5b862",
+  rail: "#8f98a3",
+  border: "#9a86ad",
+  text: "#222b36",
+  textSoft: "#4f5a67",
   halo: "#ffffff",
 };
 
-/** The same roles at night: land a step above the page (ground #101419), water below it. */
+/**
+ * The same roles at night, still in colour: deep blue water, dark green woods, dusky sand.
+ * Land sits a step above the page (ground #111214) so the map reads as a surface.
+ */
 const DARK: typeof LIGHT = {
-  land: "#18223a",
-  water: "#0c1626",
-  waterText: "#7f9cba",
-  green: "#1a2a30",
-  ice: "#222d42",
-  town: "#1e2940",
-  building: "#253149",
-  road: "#2b3753",
-  roadCase: "#131c2e",
-  rail: "#48546a",
-  border: "#6a778e",
-  text: "#c9d0dc",
-  textSoft: "#97a2b5",
-  halo: "#111a2b",
+  land: "#202227",
+  water: "#173a57",
+  waterText: "#8cc3ea",
+  green: "#1f3826",
+  grass: "#253526",
+  farm: "#2a2e25",
+  sand: "#3d3626",
+  rock: "#2e2c29",
+  wetland: "#1e3531",
+  ice: "#2c323b",
+  town: "#2b2a2b",
+  building: "#36332f",
+  road: "#3b3e45",
+  roadCase: "#17181c",
+  highway: "#7a6438",
+  highwayCase: "#2c2416",
+  rail: "#6d7582",
+  border: "#9d8cb3",
+  text: "#eceef1",
+  textSoft: "#b0b7c1",
+  halo: "#15171b",
 };
 
 type Palette = typeof LIGHT;
@@ -55,6 +76,17 @@ const classIn = (...classes: string[]): ExpressionSpecification => [
 ];
 
 const MAJOR = classIn("motorway", "trunk", "primary", "secondary", "tertiary");
+const HIGHWAY = classIn("motorway", "trunk");
+
+/** A landcover class filled in one colour. */
+const cover = (id: string, cls: string, color: string): LayerSpecification => ({
+  id,
+  type: "fill",
+  source: "omt",
+  "source-layer": "landcover",
+  filter: classIn(cls),
+  paint: { "fill-color": color },
+});
 
 const layers = (C: Palette): LayerSpecification[] => [
   { id: "land", type: "background", paint: { "background-color": C.land } },
@@ -66,14 +98,12 @@ const layers = (C: Palette): LayerSpecification[] => [
     filter: classIn("ice"),
     paint: { "fill-color": C.ice },
   },
-  {
-    id: "green",
-    type: "fill",
-    source: "omt",
-    "source-layer": "landcover",
-    filter: classIn("wood", "grass"),
-    paint: { "fill-color": C.green, "fill-opacity": 0.6 },
-  },
+  cover("farm", "farmland", C.farm),
+  cover("grass", "grass", C.grass),
+  cover("green", "wood", C.green),
+  cover("sand", "sand", C.sand),
+  cover("rock", "rock", C.rock),
+  cover("wetland", "wetland", C.wetland),
   {
     id: "town",
     type: "fill",
@@ -166,6 +196,44 @@ const layers = (C: Palette): LayerSpecification[] => [
     },
   },
   {
+    id: "highway-case",
+    type: "line",
+    source: "omt",
+    "source-layer": "transportation",
+    minzoom: 5,
+    filter: HIGHWAY,
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: {
+      "line-color": C.highwayCase,
+      "line-width": [
+        "interpolate",
+        ["exponential", 1.5],
+        ["zoom"],
+        5,
+        1.2,
+        10,
+        3.2,
+        14,
+        10,
+        18,
+        32,
+      ],
+    },
+  },
+  {
+    id: "highway",
+    type: "line",
+    source: "omt",
+    "source-layer": "transportation",
+    minzoom: 5,
+    filter: HIGHWAY,
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: {
+      "line-color": C.highway,
+      "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 5, 0.6, 10, 2, 14, 8, 18, 28],
+    },
+  },
+  {
     id: "path",
     type: "line",
     source: "omt",
@@ -232,7 +300,7 @@ const layers = (C: Palette): LayerSpecification[] => [
       "symbol-placement": "line",
       "text-field": ["get", "name"],
       "text-font": ["Noto Sans Regular"],
-      "text-size": 11,
+      "text-size": 12,
     },
     paint: { "text-color": C.textSoft, "text-halo-color": C.halo, "text-halo-width": 1.5 },
   },
@@ -261,7 +329,7 @@ const layers = (C: Palette): LayerSpecification[] => [
     layout: {
       "text-field": NAME,
       "text-font": ["Noto Sans Regular"],
-      "text-size": ["interpolate", ["linear"], ["zoom"], 8, 11, 14, 14],
+      "text-size": ["interpolate", ["linear"], ["zoom"], 8, 12, 14, 14],
       "text-max-width": 8,
     },
     paint: { "text-color": C.textSoft, "text-halo-color": C.halo, "text-halo-width": 1.5 },

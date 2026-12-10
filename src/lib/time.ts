@@ -66,7 +66,7 @@ function formatter(kind: string, locale: string, options: Intl.DateTimeFormatOpt
 }
 
 /** Today's date (YYYY-MM-DD) as seen in the given time zone. */
-function todayIn(timeZone: string, now: number) {
+export function todayIn(timeZone: string, now: number) {
   return formatter("date", "en-CA", {
     timeZone,
     year: "numeric",

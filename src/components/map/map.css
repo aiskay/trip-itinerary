@@ -1,28 +1,37 @@
-/* MapLibre の部品を、しおりの見た目と 44px のタップ領域に合わせる。 */
-.maplibregl-map {
+/*
+ * MapLibre の部品を、しおりの見た目と 44px のタップ領域に合わせる。
+ * maplibre-gl.css は地図を開いたときに後から読み込まれるので、どれも .maplibregl-map の中に限って
+ * 詳細度を上げ、読み込みの順に関係なく効かせる。
+ */
+div.maplibregl-map {
   font-family: var(--font-sans);
 }
 
-.maplibregl-ctrl-top-right .maplibregl-ctrl {
+.maplibregl-map .maplibregl-ctrl-top-right .maplibregl-ctrl {
   margin: 12px 12px 0 0;
 }
 
-.maplibregl-ctrl-group {
+.maplibregl-map .maplibregl-ctrl-group {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-float) !important;
   overflow: hidden;
 }
 
-.maplibregl-ctrl-group button {
+.maplibregl-map .maplibregl-ctrl-group button {
   width: 44px;
   height: 44px;
 }
 
-.maplibregl-ctrl-attrib {
+.maplibregl-map .maplibregl-ctrl-attrib {
   font-size: 12px;
 }
 
-.trip-popup .maplibregl-popup-content {
+/* 吹き出しは、印（矢印 1・都市 2・番号 3・ピン 4。TripMap の LAYER）より前に出す */
+.maplibregl-map .trip-popup {
+  z-index: 10;
+}
+
+.maplibregl-map .trip-popup .maplibregl-popup-content {
   border-radius: var(--radius-lg);
   padding: 12px 16px 4px;
   box-shadow: var(--shadow-float);
@@ -30,38 +39,265 @@
   line-height: 1.6;
 }
 
-.trip-popup .maplibregl-popup-tip {
+.maplibregl-map .trip-popup .maplibregl-popup-tip {
   display: none;
 }
 
 /* 吹き出しと操作ボタンも、ページと同じ地と文字の色にする（ダークモードでは夜色）。 */
-.trip-popup .maplibregl-popup-content,
-.maplibregl-ctrl-group {
+.maplibregl-map .trip-popup .maplibregl-popup-content,
+.maplibregl-map .maplibregl-ctrl-group {
   background: var(--color-paper);
   color: var(--color-ink);
 }
 
-.maplibregl-ctrl-group button + button {
+.maplibregl-map .maplibregl-ctrl-group button + button {
   border-top-color: var(--color-rule);
 }
 
-.maplibregl-ctrl-group button:not(:disabled):hover {
+.maplibregl-map .maplibregl-ctrl-group button:not(:disabled):hover {
   background: var(--color-mist);
 }
 
 @media screen and (prefers-color-scheme: dark) {
   /* MapLibre のアイコンは黒い SVG なので、反転して明るくする。 */
-  .maplibregl-ctrl-group .maplibregl-ctrl-icon {
+  .maplibregl-map .maplibregl-ctrl-group .maplibregl-ctrl-icon {
     filter: invert(1) brightness(0.92);
   }
 
-  .maplibregl-ctrl-attrib,
-  .maplibregl-ctrl-attrib.maplibregl-compact {
+  .maplibregl-map .maplibregl-ctrl-attrib,
+  .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact {
     background: var(--color-mist);
     color: var(--color-ink-2);
   }
 
-  .maplibregl-ctrl-attrib a {
+  .maplibregl-map .maplibregl-ctrl-attrib a {
     color: var(--color-ink-2);
+  }
+}
+
+/* ---------- 地図の画面: 画面いっぱいの地図と、下から引き上げるシート（PC では左に浮いたパネル） ---------- */
+.map-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+/* 地図の中の印（ピン、番号）は、シートとサンプルの印より下に重ねる */
+.map-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+/* サンプルの旅の印（ページ上の帯は地図に隠れるので、地図の上にも出す） */
+.map-sample {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 14px;
+  translate: -50% 0;
+  border-radius: 999px;
+  background: var(--color-paper);
+  box-shadow: var(--shadow-float);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.map-sheet {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  height: var(--sheet-h, 48vh);
+  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  border-radius: 28px 28px 0 0;
+  background: var(--color-paper);
+  box-shadow: 0 -10px 36px -14px rgb(20 24 34 / 0.35);
+  transition: height 260ms var(--ease-out, ease-out);
+}
+
+.map-sheet[data-dragging] {
+  transition: none;
+}
+
+/* 通信なしの案内（MapFrame）は、シートに隠れないようその上に出す */
+.map-screen .map-note {
+  bottom: calc(var(--sheet-h, 48vh) + 12px);
+}
+
+/* つまみ: 引いて高さを変え、押すと半分と全部を行き来する */
+.sheet-grab {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: 26px;
+  padding-top: 10px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.sheet-grab .grab {
+  display: block;
+  margin: 0 auto;
+}
+
+/* 地図の出典は、シートの上端のすぐ上に出す（シートと一緒に動く） */
+.map-screen .maplibregl-ctrl-bottom-right {
+  bottom: var(--sheet-h, 0);
+}
+
+.map-sheet .seg {
+  flex: none;
+  margin: 6px 16px 12px;
+}
+
+.map-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 16px;
+}
+
+.map-sheet .pills {
+  padding: 2px 16px 4px;
+}
+
+.map-sheet .sheet-title {
+  padding: 14px 20px 4px;
+}
+
+.map-list {
+  padding: 0 12px;
+}
+
+.map-list li + li,
+.map-list section + section li:first-child {
+  border-top: 1px solid var(--color-rule);
+}
+
+.map-list .spot {
+  width: 100%;
+  padding: 8px;
+  border-radius: 14px;
+  text-align: left;
+}
+
+.map-list .spot:hover {
+  background: var(--color-mist);
+}
+
+.map-list .spot[aria-pressed="true"] {
+  background: var(--color-accent-wash);
+}
+
+.map-empty {
+  padding: 8px 20px 16px;
+  color: var(--color-ink-2);
+  font-size: 14px;
+}
+
+.thumb picture,
+.pin-photo,
+.pin-tile,
+.pin-photo picture {
+  display: block;
+}
+
+.pin-photo picture {
+  width: 100%;
+  height: 100%;
+}
+
+.pin.is-sel .pin-photo,
+.pin.is-sel .pin-tile {
+  border-color: var(--color-accent);
+}
+
+/* 選んだ移動の番号は旅の色に */
+.leg-n[aria-pressed="true"] {
+  --color-num: var(--color-accent);
+  --color-on-num: var(--color-on-accent);
+}
+
+.pin,
+.city,
+.leg-n {
+  cursor: pointer;
+}
+
+.pin:focus-visible,
+.city:focus-visible,
+.leg-n:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.trip-popup .leg-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+}
+
+.trip-popup .leg-title svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--color-ink-2);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (min-width: 1024px) {
+  .map-screen {
+    position: relative;
+    z-index: auto;
+    height: calc(100dvh - var(--spacing-bar));
+  }
+
+  .map-sheet {
+    inset: 24px auto 24px 24px;
+    width: var(--spacing-panel);
+    height: auto;
+    padding-bottom: 8px;
+    border-radius: 28px;
+    box-shadow: var(--shadow-float);
+    transition: none;
+  }
+
+  .sheet-grab {
+    display: none;
+  }
+
+  .map-screen .maplibregl-ctrl-bottom-right {
+    bottom: 0;
+  }
+
+  /* PC では左のパネルの右に出す */
+  .map-screen .map-note {
+    bottom: 12px;
+    left: calc(var(--spacing-panel) + 48px);
+  }
+
+  .map-sheet .seg {
+    margin-top: 16px;
+  }
+
+  .map-sample {
+    left: calc(var(--spacing-panel) + 48px);
+    translate: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-sheet {
+    transition: none;
   }
 }

@@ -1,51 +1,49 @@
-import { Plus } from "lucide-react";
+import { Check, ChevronRight, Info, Luggage, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { isObject } from "../lib/guards";
 import { sortByOrder, useReorder } from "../lib/reorder";
 import { readJson, storageKey, writeJson } from "../lib/sync";
 import type { Trip } from "../types/trip";
-import {
-  BLOCK_TITLE,
-  FIELD,
-  FIELD_INPUT,
-  SUBMIT,
-  TAP_LINK,
-  VIEW_SECTION,
-  VIEW_TITLE,
-} from "./classes";
+import { FIELD, FIELD_INPUT, SUBMIT, TAP_LINK, VIEW_WIDE } from "./classes";
 import { Costs } from "./Costs";
 import { RemoveButton } from "./Marks";
 import { ReorderHandle } from "./Reorder";
+import { SectionHead, Tile } from "./Tile";
+import { Note } from "./Note";
 
 /** 情報: メモ、持ち物、費用。PC では 2 列に分ける。写真の出典は各写真のそばに出す。 */
 export function InfoView({ trip }: { trip: Trip }) {
   return (
-    <section aria-labelledby="info-heading" className={VIEW_SECTION}>
-      <h2 id="info-heading" className={VIEW_TITLE}>
-        情報
-      </h2>
+    <section aria-labelledby="info-heading" className={VIEW_WIDE}>
+      <header className="page-head">
+        <h2 id="info-heading">情報</h2>
+      </header>
 
-      <div className="lg:mt-4 lg:grid lg:grid-cols-2 lg:gap-x-12">
+      <div className="section lg:grid lg:grid-cols-2 lg:gap-x-8">
         <div>
           {trip.notes && trip.notes.length > 0 && (
-            <ul className="mt-6 grid gap-3">
+            <ul className="mt-4 grid gap-3">
               {trip.notes.map((note) => (
-                <li key={note.title} className="rounded-lg bg-paper p-4">
-                  <h3 className="text-lg font-bold">{note.title}</h3>
-                  <p className="mt-1">{note.body}</p>
-                  {note.href && (
-                    <p className="mt-1">
-                      <a
-                        href={note.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        data-print-url={note.href}
-                        className={TAP_LINK}
-                      >
-                        {note.linkLabel ?? note.href}
-                      </a>
-                    </p>
-                  )}
+                <li key={note.title} className="card note-card">
+                  <Tile icon={Info} />
+                  <div>
+                    <h3>{note.title}</h3>
+                    <p>{note.body}</p>
+                    {note.href && (
+                      <p>
+                        <a
+                          href={note.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-print-url={note.href}
+                          className="more hit"
+                        >
+                          {note.linkLabel ?? note.href}
+                          <ChevronRight size="1em" aria-hidden />
+                        </a>
+                      </p>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -127,17 +125,21 @@ function Packing({ items, storageKey }: { items: string[]; storageKey: string })
   };
 
   return (
-    <section className="mt-8" aria-labelledby="packing-heading">
-      <h3 id="packing-heading" className={BLOCK_TITLE}>
-        持ち物
-      </h3>
-      <p className="mt-1 text-sm text-ink-2">
-        チェック・追加・削除・並び替えは、この端末にだけ保存。
-        <span className="num ml-2 font-bold text-ink">
-          {checked.filter((c) => list.includes(c)).length}/{list.length}
-        </span>
-      </p>
-      <div className="mt-3 rounded-lg bg-paper px-4 pb-4">
+    <section aria-labelledby="packing-heading">
+      <SectionHead
+        icon={Luggage}
+        id="packing-heading"
+        lang="en"
+        title="Packing list"
+        count={`${checked.filter((c) => list.includes(c)).length}/${list.length}`}
+        unit="済み"
+      />
+      <Note
+        kind="local"
+        text="チェック・追加・削除・並び替えは、この端末にだけ保存"
+        className="section-note print:hidden"
+      />
+      <div className="card">
         <ul>
           {list.map((item) => {
             const done = checked.includes(item);
@@ -145,16 +147,25 @@ function Packing({ items, storageKey }: { items: string[]; storageKey: string })
               <li
                 key={item}
                 {...reorder.rowProps(item)}
-                className="reorder-row flex items-center gap-2 border-b border-rule"
+                className="reorder-row flex items-center gap-2 border-b border-rule last:border-0"
               >
                 <ReorderHandle label={item} props={reorder.handle(item)} />
                 <label className="flex min-h-tap min-w-0 flex-1 cursor-pointer items-center gap-3 py-1">
-                  <input
-                    type="checkbox"
-                    checked={done}
-                    onChange={() => toggle(item)}
-                    className="check-pop size-[22px] shrink-0 accent-accent"
-                  />
+                  {/* The real checkbox lies, invisible, on top of the round mark it stands for. */}
+                  <span className="relative grid shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={done}
+                      onChange={() => toggle(item)}
+                      className="peer absolute inset-0 z-[1] size-full cursor-pointer opacity-0"
+                    />
+                    <span
+                      aria-hidden
+                      className={`check check-pop peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent ${done ? "on" : ""}`}
+                    >
+                      {done && <Check size="1em" />}
+                    </span>
+                  </span>
                   <span className={`strike ${done ? "is-done text-ink-2" : ""}`}>{item}</span>
                 </label>
                 <RemoveButton

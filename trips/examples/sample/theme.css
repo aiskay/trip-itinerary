@@ -1,6 +1,7 @@
 /*
  * 旅の色: コバルト。高地の濃い青空と、ウユニの塩湖に映る空から。
- * 白で 6.5:1、地（ground #e9edf1）で 5.5:1。文字色としても使える。
+ * 白で 6.5:1、地（ground #f2f3f5）で 5.9:1、mist（#f4f5f7）で 6.0:1。文字色としても使える。
+ * 青・緑・紫の系統から選ぶ（宿泊の珊瑚、観光と食事の琥珀とぶつけない）。
  * 旅ごとに変えてよいのはこの 3 つだけ（docs/design-system.md）。
  */
 :root {
@@ -9,11 +10,11 @@
   --trip-on-accent: #ffffff;
 }
 
-/* ダークモード: 券（paper #2e3644）で 5.8:1、地（ground #101419）で 8.9:1。上の文字は券の色。 */
+/* ダークモード: カード（paper #2c2e34）で 6.5:1、mist（#373a41）で 5.5:1。上の文字は地の色。 */
 @media screen and (prefers-color-scheme: dark) {
   :root {
     --trip-accent: #9db0ff;
     --trip-accent-wash: #34406e;
-    --trip-on-accent: #101419;
+    --trip-on-accent: #111214;
   }
 }

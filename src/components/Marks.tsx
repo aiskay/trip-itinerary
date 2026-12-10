@@ -1,6 +1,5 @@
-import { CircleQuestionMark, Globe, MapPin, X } from "lucide-react";
+import { ChevronRight, CircleQuestionMark, MapPin, X } from "lucide-react";
 import { mapUrl } from "../lib/maps";
-import { ACTION, ICON_ACTION } from "./classes";
 
 /** Shown wherever data has `unconfirmed: true`. Text, not color alone, carries the meaning. */
 export function Unconfirmed() {
@@ -36,9 +35,9 @@ export function MapLink({ query, name }: { query: string; name: string }) {
         rel="noopener noreferrer"
         aria-label={label}
         title={label}
-        className={`${ICON_ACTION} print:hidden`}
+        className="round hit hover:bg-mist-2 hover:text-ink print:hidden"
       >
-        <MapPin size={16} aria-hidden className="text-ink-2" />
+        <MapPin size="1em" aria-hidden />
       </a>
       <span className="hidden text-sm text-ink-2 print:inline">マップで検索: {query}</span>
     </>
@@ -49,9 +48,9 @@ export function MapLink({ query, name }: { query: string; name: string }) {
 export function SiteLink({ href, name }: { href: string; name: string }) {
   return (
     <>
-      <a href={href} target="_blank" rel="noopener noreferrer" className={`${ACTION} print:hidden`}>
-        <Globe size={14} aria-hidden className="text-ink-2" />
+      <a href={href} target="_blank" rel="noopener noreferrer" className="more hit print:hidden">
         公式サイト<span className="sr-only">（{name}）</span>
+        <ChevronRight size="1em" aria-hidden />
       </a>
       <span className="hidden text-sm break-all text-ink-2 print:inline">公式サイト: {href}</span>
     </>

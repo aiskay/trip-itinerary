@@ -74,6 +74,8 @@ export function themeColors() {
     ink,
     paper,
     accent: read("--trip-accent", ink),
-    onAccent: read("--trip-on-accent", paper),
+    /** Number discs (the order of stops and moves): grey, apart from the accent lines and the category pins. */
+    num: read("--color-num", "#5f6875"),
+    onNum: read("--color-on-num", "#ffffff"),
   };
 }

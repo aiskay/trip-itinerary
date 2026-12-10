@@ -186,10 +186,14 @@ export function VoucherList({
             <button
               type="button"
               onClick={() => setAdding(true)}
-              className="hit inline-flex items-center gap-1 text-sm font-bold text-ink-2 hover:text-ink"
+              className="status hit min-h-8 hover:[&_.doc]:underline"
             >
-              <Plus size={14} aria-hidden />
-              バウチャー・QR を追加<span className="sr-only">（{name}）</span>
+              <span aria-hidden className="status-dot add">
+                <Plus size="1em" />
+              </span>
+              <span className="doc">
+                バウチャー・QR を追加<span className="sr-only">（{name}）</span>
+              </span>
             </button>
           </p>
         ))}

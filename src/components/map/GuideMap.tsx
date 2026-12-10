@@ -21,7 +21,7 @@ export type GuideMapProps = {
 };
 
 /**
- * ガイドの簡単な地図: 回る道筋の線と、見どころの番号の点（見どころの一覧・回り方と同じ番号）。
+ * ガイドの簡単な地図: 回る道筋の線（旅の色）と、見どころの番号の灰色の丸（見どころの一覧・回り方と同じ番号）。
  * 番号のない地点は小さな点に名前を添える。地図の画面と同じ背景（OpenFreeMap）を使う。
  */
 export default function GuideMap(props: GuideMapProps) {
@@ -56,7 +56,7 @@ function ThemedGuideMap({
       () => setOffline(true),
     );
     map.on("load", () => {
-      const { ink, paper, accent, onAccent } = themeColors();
+      const { ink, paper, accent, num, onNum } = themeColors();
 
       // Ids are prefixed: the base style already has layers named "path" and so on.
       map.addSource("guide-path", {
@@ -92,7 +92,8 @@ function ThemedGuideMap({
         source: "guide-points",
         paint: {
           "circle-radius": ["case", numbered, 12, 6] as unknown as number,
-          "circle-color": ["case", numbered, accent, paper] as unknown as string,
+          // Numbers in the same grey disc as the trip map's: the order, apart from the accent path.
+          "circle-color": ["case", numbered, num, paper] as unknown as string,
           "circle-stroke-color": ["case", numbered, paper, ink] as unknown as string,
           "circle-stroke-width": 2.5,
         },
@@ -128,7 +129,7 @@ function ThemedGuideMap({
           "text-allow-overlap": true,
           "text-padding": 7,
         },
-        paint: { "text-color": onAccent },
+        paint: { "text-color": onNum },
       });
     });
     return () => map.remove();

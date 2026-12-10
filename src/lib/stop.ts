@@ -1,4 +1,4 @@
-import type { Flight, FlightEnd, Stay, Stop, Trip } from "../types/trip";
+import type { Flight, FlightEnd, Reservation, Stay, Stop, Trip } from "../types/trip";
 
 /*
  * What a stop on the itinerary refers to. The timeline (DayPlan) and the map (geo.ts) both read
@@ -10,6 +10,9 @@ export const stayOf = (trip: Trip, stop: Stop): Stay | undefined =>
 
 export const flightOf = (trip: Trip, stop: Stop): Flight | undefined =>
   stop.flight ? trip.flights.find((f) => f.id === stop.flight) : undefined;
+
+export const reservationOf = (trip: Trip, stop: Stop): Reservation | undefined =>
+  stop.reservation ? trip.reservations?.find((r) => r.id === stop.reservation) : undefined;
 
 /** The end of the flight the stop is at: its arrival when the times match, else its departure. */
 export function flightEndOf(trip: Trip, stop: Stop): FlightEnd | undefined {

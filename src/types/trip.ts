@@ -122,11 +122,13 @@ export type Flag = {
 };
 
 export type Country = {
-  ink: string;
+  /** @deprecated No longer shown (the day stamps and coloured dots are gone). Kept so older trip data still type-checks. */
+  ink?: string;
+  /** Drawn beside the day's place name. */
   flag?: Flag;
   /**
-   * A small picture shown beside the name instead of the flag, e.g. a prefecture's mascot on a
-   * domestic trip. Import the file in trip.ts (`import emblem from "./images/emblem.svg"`).
+   * A small picture shown beside the place name instead of the flag, e.g. a prefecture's mascot
+   * on a domestic trip. Import the file in trip.ts (`import emblem from "./images/emblem.svg"`).
    * Square artwork, drawn at 28px.
    */
   emblem?: string;
@@ -140,8 +142,8 @@ export type Day = {
   /** Where the night is spent or the main area, e.g. "クスコ". */
   area: string;
   /**
-   * Country of the day, e.g. "ペルー". Printed on the day's stamp and colours it (one ink per
-   * country, in order of first appearance). Leave it out for nights on a plane.
+   * Country of the day, e.g. "ペルー". Named under the day heading, with its flag (or emblem)
+   * from `Trip.countries` beside the place name. Leave it out for nights on a plane.
    */
   country?: string;
   altitude?: number;
@@ -291,16 +293,15 @@ export type Note = {
 
 export type Trip = {
   title: string;
-  /** Countries or region, shown under the title. */
+  /**
+   * The cover's subtitle, one line under the title (and beside it in the PC bar): where the trip
+   * goes ("ペルー、ボリビア"), or a short line about it ("天空の鏡から、天使の街へ").
+   */
   region: string;
   /** Marks every screen as a sample with fictional data. */
   sample?: boolean;
   homeTimeZone: string;
-  /**
-   * Countries named in `days[].country`: the ink of their stamps (the main flag colour, at
-   * 4.5:1 or more on white) and a simplified flag for the day heading. Without an entry a
-   * country gets one of the shared stamp inks.
-   */
+  /** Countries named in `days[].country`: a simplified flag (or an emblem) for the day heading. */
   countries?: Record<string, Country>;
   cover: Photo;
   days: Day[];

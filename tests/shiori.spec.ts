@@ -76,7 +76,7 @@ test("controls are at least 44px for touch", async ({ page }, info) => {
   for (const view of VIEWS) {
     await page.goto(`./${view.hash}`);
     const small = await page
-      .locator('nav a, [role="tab"], button, a.inline-flex, a.hit, label:has(input)')
+      .locator('nav a, [role="tab"], button, a.inline-flex, a.hit, a.more, label:has(input)')
       .evaluateAll((els) =>
         els
           .filter((el) => el.checkVisibility())
@@ -219,8 +219,8 @@ test("opens on today's day during the trip", async ({ page }, info) => {
   await page.goto("./");
   const tab = page.getByRole("tab").nth(index);
   await expect(tab).toHaveAttribute("aria-selected", "true");
-  await expect(tab).toContainText("今日");
-  await expect(page.getByText(`今日は${index + 1}日目`)).toBeVisible();
+  await expect(tab).toContainText("Today");
+  await expect(page.locator(".hero-today")).toContainText(`Day ${index + 1} of ${dates.length}`);
 });
 
 test("counts down before the trip", async ({ page }, info) => {
@@ -230,7 +230,7 @@ test("counts down before the trip", async ({ page }, info) => {
   before.setUTCDate(before.getUTCDate() - 30);
   await page.clock.setFixedTime(before);
   await page.goto("./");
-  await expect(page.getByText("出発まであと30日")).toBeVisible();
+  await expect(page.getByText("30 days to go")).toBeVisible();
   await expect(page.getByRole("tab").first()).toHaveAttribute("aria-selected", "true");
 });
 
@@ -298,7 +298,7 @@ test("packing list items can be added and removed, and stay after reload", async
 }, info) => {
   test.skip(info.project.name !== "390", "the packing list does not depend on width");
   await page.goto("./#info");
-  const items = page.locator("#packing-heading ~ ul > li");
+  const items = page.locator("section[aria-labelledby=packing-heading] ul > li");
   test.skip((await items.count()) === 0, "this trip has no packing list");
   const before = await items.count();
 
@@ -420,7 +420,7 @@ test("vouchers: a link and a file stay on this device without the Worker", async
   test.skip(info.project.name !== "390", "vouchers do not depend on width");
   await page.goto("./#bookings");
   const card = page.locator("li[id^='booking-']").first();
-  await expect(page.locator("#bookings-heading + p")).toContainText("この端末にだけ保存");
+  await expect(page.locator("#bookings-heading + .note")).toContainText("この端末にだけ保存");
 
   const fileInput = card.locator("input[type=file]");
   const addVoucher = async (label: string, fill: () => Promise<void>) => {
@@ -475,7 +475,7 @@ test("vouchers: the Worker without Access sign-in keeps them on the device", asy
     route.fulfill({ status: 403, json: { error: "access" } }),
   );
   await page.goto("./#bookings");
-  await expect(page.locator("#bookings-heading + p")).toContainText(
+  await expect(page.locator("#bookings-heading + .note")).toContainText(
     "閲覧制限を設定すると全員で共有できる",
   );
 });
@@ -503,7 +503,7 @@ async function sharedPdf(page: Page, file: (route: Route) => Promise<void>) {
   );
   await page.route("**/api/vouchers/*/file", file);
   await page.reload();
-  await expect(page.locator("#bookings-heading + p")).toContainText("同行者全員で共有");
+  await expect(page.locator("#bookings-heading + .note")).toContainText("同行者全員で共有");
   return card;
 }
 
@@ -601,12 +601,12 @@ test("follows the device's dark mode, and prints light", async ({ page }, info) 
   expect(await background()).toBe("rgb(255, 255, 255)");
 });
 
-test("reduced motion turns off the stamp animation", async ({ page }, info) => {
+test("reduced motion turns off the timeline's rise", async ({ page }, info) => {
   test.skip(info.project.name !== "390", "motion does not depend on width");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./#plan/1");
   const animation = await page
-    .locator(".stamp")
+    .locator(".rise > *")
     .first()
     .evaluate((el) => getComputedStyle(el).animationName);
   expect(animation).toBe("none");
@@ -625,4 +625,34 @@ test("map switches areas and opens a stop's bubble", async ({ page }, info) => {
   await stop.click();
   await expect(stop).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".maplibregl-popup").getByRole("link").first()).toBeVisible();
+});
+
+test("pressing the shown day again brings its map back to how it opened", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "map behaviour does not depend on width");
+  await page.goto("./#map/all");
+  await page.getByRole("link", { name: "Daily" }).click();
+  await expect(page).toHaveURL(/#map\/.+\/\d+$/);
+  await settleMap(page);
+  const marker = page.locator(".maplibregl-marker").first();
+  test.skip((await marker.count()) === 0, "this day has no stops on the map");
+  const at = async () => {
+    const box = await marker.boundingBox();
+    return box ? [Math.round(box.x), Math.round(box.y)] : [];
+  };
+  const opened = await at();
+
+  // Zoom in by hand, then press the day that is already shown.
+  const canvas = (await page.locator(".maplibregl-canvas").boundingBox())!;
+  await page.mouse.move(canvas.x + canvas.width / 3, canvas.y + 100);
+  await page.mouse.wheel(0, -600);
+  await expect.poll(at).not.toEqual(opened);
+  const url = page.url();
+  await page
+    .getByRole("navigation", { name: "表示する日" })
+    .locator('[aria-current="page"]')
+    .click();
+  await expect(page).toHaveURL(url);
+  await expect.poll(at, { timeout: 5000 }).toEqual(opened);
 });

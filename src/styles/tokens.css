@@ -5,24 +5,26 @@
  */
 @theme {
   --color-*: initial;
-  /* 塩原の白灰の地に、白いチケットを並べる。紺と赤は使わない。国の色はスタンプと国旗だけ。 */
-  --color-ground: #e9edf1; /* 塩原: ページの地（青みを抑えた白灰） */
-  --color-paper: #ffffff; /* 券: チケット、カード、上部バー、下部ナビ */
-  --color-mist: #f2f4f7; /* 霞: 券の上の面（事実の欄、チップ、乗り物の札） */
-  --color-mist-2: #e4e9ef; /* 霞2: 面の上で押したとき */
-  --color-ink: #24262b; /* 墨: 本文（白で 15.1:1） */
-  --color-ink-2: #5c616b; /* 薄墨: 補足（白で 6.2:1、空で 5.4:1、霞で 5.6:1） */
-  --color-ink-3: #b9bdc6; /* 暗い面の上の補足（墨の面で 8.0:1）。白地の文字には使わない */
-  --color-rule: #dce2e9; /* 罫: 区切り線、切り取り線（文字には使わない） */
-  --color-night: #24262b; /* 暗い面: サンプルの帯、通知。ダークモードでも暗いまま */
+  /*
+   * 明るい灰の地（ground）に白いカード（paper）を置く。色は 3 つだけ: 旅の色（操作と移動）、
+   * 珊瑚（宿泊）、琥珀（観光と食事）。種類の色は base.css の [data-cat] にある（--cat-*）。
+   */
+  --color-ground: #f2f3f5; /* 地: ページの背景 */
+  --color-paper: #ffffff; /* カード、下部ナビ、シート */
+  --color-mist: #f4f5f7; /* カードの上の面（チップ、丸いボタン） */
+  --color-mist-2: #e9ecf0; /* 面の上で押したとき、帯の先の日 */
+  --color-ink: #1b1d21; /* 墨: 本文（白で 16.9:1） */
+  --color-ink-2: #5d636c; /* 薄墨: 補足（白で 6.1:1、地で 5.5:1、霞2で 5.1:1） */
+  --color-ink-3: #b3b8c0; /* 暗い面の上の補足。白地の文字には使わない */
+  --color-rule: #e6e8ec; /* 罫: 区切り線（文字には使わない） */
+  --color-node: #c3c8d0; /* レールの先の予定の印、破線（文字には使わない） */
+  --color-night: #1b1d21; /* 暗い面: 通知、表紙の下端。ダークモードでも暗いまま */
   --color-on-night: #ffffff; /* 暗い面と写真の上の文字 */
-  /* 下部ナビ: 券（白）の上に重なっても見分けられるよう、券と違う濃い帯にする */
-  --color-bar: #24262b; /* 帯 */
-  --color-on-bar: #b9bdc6; /* 選んでいない項目（帯で 8.0:1） */
-  --color-bar-pill: #ffffff; /* 選んだ項目の丸 */
-  --color-on-bar-pill: #24262b; /* 丸の上の文字（15.1:1） */
-  --color-caution: #7a4a00; /* 要確認の文字 */
-  --color-caution-wash: #fff0c7; /* 要確認の地 */
+  --color-num: #5f6875; /* 地図と一覧の番号の丸（白い数字で 5.6:1） */
+  --color-marker: #ffffff; /* 地図の印の縁と白い丸。色付きの背景地図の上で、ダークでも白のまま */
+  --color-on-num: #ffffff;
+  --color-caution: #9a4507; /* 要確認の文字（琥珀の系統。地で 5.9:1） */
+  --color-caution-wash: #fff1e0; /* 要確認の地 */
   --color-accent: var(--trip-accent); /* 旅の色: 旅ごと */
   --color-accent-wash: var(--trip-accent-wash);
   --color-on-accent: var(--trip-on-accent);
@@ -82,23 +84,22 @@
   --spacing-12: 48px;
   --spacing-16: 64px;
   --spacing-tap: 44px; /* 最小タップ領域 */
-  --spacing-stub: 64px; /* チケットの半券（時刻）の幅 */
   --spacing-measure: 640px; /* 本文の最大幅（約 40 字） */
-  --spacing-rail: 240px; /* PC の左列（日付の路線図） */
+  --spacing-rail: 240px; /* PC の左列（日付の一覧） */
   --spacing-panel: 400px; /* PC の地図の横の一覧 */
   --spacing-bar: 64px; /* PC の上部バーの高さ */
-  --spacing-day-bar: 52px; /* スマートフォンとタブレットで上に出る日付の帯（前日・翌日）の高さ */
+  --spacing-day-bar: 60px; /* スマートフォンとタブレットで上に固定する日付のタブの高さ */
 
   --radius-*: initial;
-  --radius-sm: 6px; /* 札（要確認、所要時間） */
-  --radius-md: 10px; /* 事実の欄、地図の枠 */
-  --radius-lg: 16px; /* 写真、予約票 */
-  --radius-xl: 24px; /* PC の表紙、ナビ */
-  --radius-full: 9999px; /* 駅、チップ、ボタン */
+  --radius-sm: 6px; /* 小さな札（要確認、所要時間） */
+  --radius-md: 12px; /* 種類の札、面の上の枠 */
+  --radius-lg: 20px; /* カード、写真 */
+  --radius-xl: 28px; /* 表紙、シート、下部ナビ */
+  --radius-full: 9999px; /* チップ、丸いボタン、番号の丸 */
 
-  /* 浮いているもの（下部ナビ、地図の吹き出し）だけに使う。チケットやカードには付けない。 */
+  /* 浮いているもの（下部ナビ、シート、地図の操作とピン、吹き出し）だけに使う。カードには付けない。 */
   --shadow-*: initial;
-  --shadow-float: 0 12px 32px -10px rgb(36 38 43 / 0.28), 0 2px 8px rgb(36 38 43 / 0.08);
+  --shadow-float: 0 14px 36px -12px rgb(20 24 34 / 0.3), 0 2px 8px rgb(20 24 34 / 0.07);
   --inset-shadow-*: initial;
   --drop-shadow-*: initial;
   --blur-*: initial;
@@ -109,64 +110,37 @@
   --breakpoint-xl: 1280px;
 
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
-  /* 日を開いたとき、その日のスタンプが押される（自動で動くものは base.css の「動き」） */
-  --animate-stamp: stamp 360ms var(--ease-out) both;
-
-  @keyframes stamp {
-    from {
-      opacity: 0;
-      transform: rotate(var(--tilt, 0deg)) scale(1.12);
-    }
-    to {
-      opacity: 1;
-      transform: rotate(var(--tilt, 0deg)) scale(1);
-    }
-  }
 }
 
-/*
- * スタンプのインク: 国ごとに、旅に出てくる順で 1〜4 を繰り返す（白で 5:1 以上）。
- * lib/stamps.ts が style 属性で指定するので、ユーティリティにはしない（@theme の外に置く。
- * @theme に置くと、クラスで使われていない変数は CSS に出力されない）。
- */
 :root {
-  --color-stamp-1: #2f4fd8; /* コバルト */
-  --color-stamp-2: #0e7f57; /* エメラルド */
-  --color-stamp-3: #7443c4; /* バイオレット */
-  --color-stamp-4: #0a7a8a; /* ティール */
-  --color-stamp-none: #5c616b; /* 国のない日（機内泊） */
   /* バウチャー・QR の表示（読み取ってもらうため、ダークモードでも白地に墨） */
   --color-scan-paper: #ffffff;
   --color-scan-mist: #f1f4f8;
-  --color-scan-ink: #24262b;
+  --color-scan-ink: #1b1d21;
 }
 
 /*
  * ダークモード: 端末の設定（prefers-color-scheme）に従う。印刷は常にライト。
- * 役割はライトと同じで、明暗を入れ替える。地（ground）がいちばん暗く、券（paper）が一段明るい。
- * 地は暗いまま、券（カード）をはっきり明るくして、券の上の文字と色を見やすくする。
- * コントラスト（vp run contrast）: ink は券で 10.9:1、ink-2 は券で 6.6:1・霞で 5.5:1・地で 10.1:1。
- * 国のインクは base.css の .country-ink で白を 55% 混ぜて明るくする（券で 4.9:1 以上）。
+ * 役割はライトと同じで、明暗を入れ替える。地（ground）がいちばん暗く、カード（paper）が一段明るい。
+ * コントラスト（vp run contrast）: ink はカードで 12.3:1、ink-2 はカードで 6.8:1・霞で 5.7:1・地で 9.4:1。
  */
 @media screen and (prefers-color-scheme: dark) {
   :root {
-    --color-ground: #101419;
-    --color-paper: #2e3644;
-    --color-mist: #394252;
-    --color-mist-2: #434d5f;
-    --color-ink: #f1f3f6;
-    --color-ink-2: #b9c0cb;
-    --color-ink-3: #b9c0cb;
-    --color-rule: #4a5466;
-    --color-night: #394252;
-    --color-on-night: #f3f5f9;
-    /* 下部ナビは券（#2e3644）より明るい帯にして浮かせる */
-    --color-bar: #56627a;
-    --color-on-bar: #e3e7ee; /* 帯で 4.9:1 */
-    --color-bar-pill: #f1f3f6;
-    --color-on-bar-pill: #101419; /* 16.6:1 */
-    --color-caution: #ffd37a;
-    --color-caution-wash: #4a3810;
-    --shadow-float: 0 12px 32px -8px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.25);
+    --color-ground: #111214;
+    --color-paper: #2c2e34;
+    --color-mist: #373a41;
+    --color-mist-2: #42454d;
+    --color-ink: #f3f4f6;
+    --color-ink-2: #b3b8c0;
+    --color-ink-3: #b3b8c0;
+    --color-rule: #42454c;
+    --color-node: #5d626b;
+    --color-night: #1b1d21;
+    --color-on-night: #f3f4f6;
+    --color-num: #aeb4bd;
+    --color-on-num: #111214;
+    --color-caution: #ffb766;
+    --color-caution-wash: #46301a;
+    --shadow-float: 0 14px 36px -10px rgb(0 0 0 / 0.6), 0 2px 8px rgb(0 0 0 / 0.3);
   }
 }

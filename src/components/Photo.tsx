@@ -9,9 +9,11 @@ type Props = {
   className?: string;
   /** Only the cover photo is eager; everything else loads lazily. */
   priority?: boolean;
+  /** "" when the photo is decoration next to a name that already says what it shows. */
+  alt?: string;
 };
 
-export function Photo({ photo, sizes, className, priority = false }: Props) {
+export function Photo({ photo, sizes, className, priority = false, alt }: Props) {
   const { sources, img } = photo.image;
   return (
     <picture>
@@ -22,7 +24,7 @@ export function Photo({ photo, sizes, className, priority = false }: Props) {
         src={img.src}
         width={img.w}
         height={img.h}
-        alt={photo.alt}
+        alt={alt ?? photo.alt}
         loading={priority ? "eager" : "lazy"}
         fetchPriority={priority ? "high" : "auto"}
         decoding="async"

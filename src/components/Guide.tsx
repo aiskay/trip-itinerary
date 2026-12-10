@@ -6,7 +6,8 @@ import { routeHref } from "../lib/route";
 import { dayLabel, formatDuration } from "../lib/time";
 import type { Guide, LngLat, Place, Stop, Trip } from "../types/trip";
 import type { GuidePoint } from "./map/GuideMap";
-import { ACTION, BLOCK_TITLE, TAP_LINK, VIEW_SECTION, VIEW_TITLE } from "./classes";
+import { ACTION, BLOCK_TITLE, TAP_LINK, VIEW, VIEW_SECTION, VIEW_TITLE } from "./classes";
+import { SectionHead } from "./Tile";
 import { UnconfirmedNote } from "./Marks";
 import { CreditedPhoto, Photo } from "./Photo";
 
@@ -59,20 +60,22 @@ function GuideList({ trip }: { trip: Trip }) {
   const areaName = (id: string) => trip.mapAreas?.find((a) => a.id === id)?.name ?? id;
 
   return (
-    <section aria-labelledby="guide-heading" className={VIEW_SECTION}>
-      <h2 id="guide-heading" className={VIEW_TITLE}>
-        ガイド
-      </h2>
-      <p className="mt-1 text-sm text-ink-2">
-        訪れる場所の背景と歴史、見どころ、回り方。旅の順に並べている。
-      </p>
-      {groups.length === 0 && <p className="mt-6">まだガイドはない。</p>}
+    <section aria-labelledby="guide-heading" className={VIEW}>
+      <header className="page-head">
+        <h2 id="guide-heading">ガイド</h2>
+        <p className="page-note">訪れる場所の背景と歴史、見どころ、回り方。旅の順に並べている。</p>
+      </header>
+      {groups.length === 0 && <p className="section mt-6">まだガイドはない。</p>}
       {groups.map(({ area, items }) => (
-        <section key={area} aria-labelledby={`guide-area-${area}`} className="mt-8">
-          <h3 id={`guide-area-${area}`} className={BLOCK_TITLE}>
-            {areaName(area)}
-          </h3>
-          <ul className="mt-3 grid gap-3 lg:grid-cols-2">
+        <section key={area} aria-labelledby={`guide-area-${area}`} className="section">
+          <SectionHead
+            icon={BookOpen}
+            category="see"
+            id={`guide-area-${area}`}
+            title={areaName(area)}
+            count={items.length}
+          />
+          <ul className="grid gap-3 lg:grid-cols-2">
             {items.map(({ guide, visits }) => (
               <li key={guide.id}>
                 <a

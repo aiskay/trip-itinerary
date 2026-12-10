@@ -9,7 +9,7 @@ import { InfoView } from "./components/InfoView";
 import { MapView } from "./components/MapView";
 import { ViewNav } from "./components/ViewNav";
 import { CreditsContext } from "./lib/credits";
-import { areaOfDay, boundsOf, pointsOfDay, tripGeometry } from "./lib/geo";
+import { areaOfDay, dayFrame, tripGeometry } from "./lib/geo";
 import { useMedia } from "./lib/media";
 import { useSwipe } from "./lib/swipe";
 import { replaceRoute, routeHref, useNow, useRoute } from "./lib/route";
@@ -20,6 +20,8 @@ const TripMap = lazy(() => import("./components/map/TripMap"));
 /** Points and legs of the whole route; the trip data never changes while the page is open. */
 const geometry = tripGeometry(trip);
 const dayAreas = trip.days.map((day, i) => areaOfDay(trip, geometry, day, i + 1));
+// Built once, so the maps get the same box (and the same reference) on every render.
+const dayFrames = trip.days.map((_, i) => dayFrame(geometry, i + 1, dayAreas[i]));
 
 export function App() {
   const route = useRoute();
@@ -36,17 +38,6 @@ export function App() {
   const dayNumber = valid ? requested : (lastDay ?? today ?? 1);
   const dayArea = dayAreas[dayNumber - 1];
   const planHref = routeHref({ view: "plan", param: String(dayNumber) });
-
-  // 地図: the area in the URL (#map/all for the whole route), else today's area during the
-  // trip, else the whole route.
-  const mapArea =
-    route.view !== "map" || route.param === "all"
-      ? undefined
-      : route.param
-        ? trip.mapAreas?.find((a) => a.id === route.param)
-        : today
-          ? dayAreas[today - 1]
-          : undefined;
 
   useEffect(() => {
     document.title = `${trip.title}${trip.sample ? "（サンプル）" : ""}｜旅のしおり`;
@@ -109,13 +100,7 @@ export function App() {
             >
               {/* Below lg the folded route map scrolls away and DayTabs shows its own fixed bar; on lg it sticks in the left rail. */}
               <div className="contents lg:sticky lg:top-[calc(var(--spacing-bar)+24px)] lg:block lg:self-start">
-                <DayTabs
-                  days={trip.days}
-                  countries={trip.countries}
-                  selected={dayNumber}
-                  today={today}
-                  onSelect={selectDay}
-                />
+                <DayTabs days={trip.days} selected={dayNumber} today={today} onSelect={selectDay} />
               </div>
               <DayPlan
                 ref={panelRef}
@@ -123,7 +108,11 @@ export function App() {
                 day={trip.days[dayNumber - 1]}
                 number={dayNumber}
                 now={now}
-                mapHref={routeHref({ view: "map", param: dayArea?.id ?? "all" })}
+                mapHref={routeHref({
+                  view: "map",
+                  param: dayArea?.id ?? "all",
+                  sub: String(dayNumber),
+                })}
                 tabbed
               />
               {wide && (
@@ -137,7 +126,18 @@ export function App() {
             <PrintDays />
           </>
         )}
-        {route.view === "map" && <MapView trip={trip} geometry={geometry} area={mapArea} />}
+        {route.view === "map" && (
+          <MapView
+            trip={trip}
+            geometry={geometry}
+            dayAreas={dayAreas}
+            dayFrames={dayFrames}
+            param={route.param}
+            sub={route.sub}
+            defaultDay={today ?? dayNumber}
+            today={today}
+          />
+        )}
         {route.view === "bookings" && <Bookings trip={trip} focus={route.param} />}
         {route.view === "guide" && <GuideView trip={trip} id={route.param} />}
         {route.view === "info" && <InfoView trip={trip} />}
@@ -162,17 +162,17 @@ const PrintDays = memo(function PrintDays() {
   );
 });
 
-/** PC only: the day's route beside the timeline, framed on the day's area. */
+/** PC only: the day's stops beside the timeline (the map's Daily view), framed like it. */
 function DayMap({ day }: { day: number }) {
   const [selection, setSelection] = useState<{ day: number; id?: string }>({ day });
-  const frame =
-    dayAreas[day - 1]?.bounds ?? boundsOf(pointsOfDay(geometry, day).map((p) => p.coords));
+  const frame = dayFrames[day - 1];
   return (
     <TripMap
       trip={trip}
       geometry={geometry}
+      mode="day"
+      day={day}
       frame={frame}
-      focusDay={day}
       selected={selection.day === day ? selection.id : undefined}
       onSelect={(id) => setSelection({ day, id })}
       label={`${day}日目の地図`}
