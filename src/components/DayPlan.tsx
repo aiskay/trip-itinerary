@@ -1,24 +1,27 @@
 import { BedDouble, BookOpen, Clock, Map as MapIcon, Mountain, Ticket } from "lucide-react";
 import type { CSSProperties, Ref } from "react";
-import { formatWithYen } from "../lib/money";
+import { placeFacts } from "../lib/place";
 import { routeHref } from "../lib/route";
 import { stampColors, stampTilt } from "../lib/stamps";
+import { bookingOf, flightEndOf, flightOf, stayOf } from "../lib/stop";
 import {
   clockIn,
+  dayLabel,
   differenceFromHome,
   elapsedMinutes,
   formatDate,
   formatDuration,
   nextEntryIndex,
   offsetLabel,
+  shortDate,
   zoneName,
 } from "../lib/time";
 import type { Day, Entry, Move, Place, Rate, Stop, Trip } from "../types/trip";
-import { ACTION, ICON_ACTION } from "./classes";
-import { MapLink, SiteLink, Unconfirmed } from "./Marks";
+import { ACTION, COLUMN, ICON_ACTION } from "./classes";
+import { MapLink, SiteLink, Unconfirmed, UnconfirmedNote } from "./Marks";
 import { MODES } from "./modes";
 import { FlagMark } from "./Flag";
-import { Photo, PhotoCredit } from "./Photo";
+import { CreditedPhoto } from "./Photo";
 
 /** Two columns shared by tickets, legs and the "いま" mark: stub (time) | body. */
 const COLS = "grid grid-cols-[var(--spacing-stub)_minmax(0,1fr)]";
@@ -27,7 +30,8 @@ type Props = {
   trip: Trip;
   day: Day;
   number: number;
-  now: number;
+  /** For the "いま" mark. Omitted when printing every day (the mark is not printed). */
+  now?: number;
   /** Panel id/label wiring for the day tabs; omitted when printing every day. */
   tabbed?: boolean;
   /** Link to this day's area on the map page. */
@@ -35,14 +39,14 @@ type Props = {
   ref?: Ref<HTMLElement>;
 };
 
-type Row = { kind: "entry"; entry: Entry; index: number } | { kind: "now" };
+type Row = { kind: "entry"; entry: Entry; index: number } | { kind: "now"; now: number };
 
 /**
  * 1 日の旅程。見出しの横にその日の国のスタンプを押し、予定は 1 枚ずつのチケット、
  * 移動はチケットの間の点線と乗り物の札で示す。
  */
 export function DayPlan({ trip, day, number, now, tabbed = false, mapHref, ref }: Props) {
-  const nextIndex = nextEntryIndex(day, now);
+  const nextIndex = now === undefined ? -1 : nextEntryIndex(day, now);
   const diff = differenceFromHome(day.timeZone, trip.homeTimeZone, day.date);
   const rates = trip.budget?.rates ?? [];
   const headingId = `day-${number}-heading`;
@@ -52,10 +56,10 @@ export function DayPlan({ trip, day, number, now, tabbed = false, mapHref, ref }
   const arriving = overnightFlight(trip, day);
   const rows: Row[] = [];
   day.entries.forEach((entry, index) => {
-    if (index === nextIndex) rows.push({ kind: "now" });
+    if (index === nextIndex && now !== undefined) rows.push({ kind: "now", now });
     rows.push({ kind: "entry", entry, index });
   });
-  if (nextIndex === day.entries.length) rows.push({ kind: "now" });
+  if (nextIndex === day.entries.length && now !== undefined) rows.push({ kind: "now", now });
 
   return (
     <section
@@ -65,7 +69,7 @@ export function DayPlan({ trip, day, number, now, tabbed = false, mapHref, ref }
       aria-labelledby={tabbed ? `day-tab-${number}` : headingId}
       data-print="day"
       style={{ "--country": color } as CSSProperties}
-      className="country-ink px-4 pt-6 pb-12 md:mx-auto md:max-w-measure md:px-0 lg:mx-0 lg:pt-0"
+      className={`country-ink ${COLUMN} pt-6 pb-12 lg:mx-0 lg:pt-0`}
     >
       <header className="day-head mb-4 rounded-xl p-4 md:p-6">
         <div className="flex items-start gap-4">
@@ -75,9 +79,7 @@ export function DayPlan({ trip, day, number, now, tabbed = false, mapHref, ref }
               <span className="text-ink-2">{formatDate(day.date)}</span>
             </p>
             <h2 id={tabbed ? undefined : headingId} className="mt-1 text-2xl font-bold">
-              <span className="sr-only">
-                {number}日目 {formatDate(day.date)}{" "}
-              </span>
+              <span className="sr-only">{dayLabel(number, day.date)} </span>
               {day.area}
             </h2>
             {day.country && (
@@ -132,7 +134,7 @@ export function DayPlan({ trip, day, number, now, tabbed = false, mapHref, ref }
       <ol key={number} className="rise flex flex-col">
         {arriving && <MoveRow move={arriving} />}
         {rows.map((row) => {
-          if (row.kind === "now") return <NowRow key="now" day={day} now={now} />;
+          if (row.kind === "now") return <NowRow key="now" day={day} now={row.now} />;
           const { entry, index } = row;
           return entry.kind === "stop" ? (
             <StopRow
@@ -160,14 +162,11 @@ export function DayPlan({ trip, day, number, now, tabbed = false, mapHref, ref }
  * 見出しと同じことを伝える飾りなので、読み上げには出さない。日を開くたびに押し直す（key で作り直す）。
  */
 function Stamp({ day, number }: { day: Day; number: number }) {
-  const [, month, date] = day.date.split("-").map(Number);
   const style = { "--tilt": `${stampTilt(number)}deg` } as CSSProperties;
   return (
     <span aria-hidden className="stamp" style={style}>
       <span className="stamp-label">{day.country ?? day.area}</span>
-      <span className="num text-xl leading-none font-bold">
-        {month}/{date}
-      </span>
+      <span className="num text-xl leading-none font-bold">{shortDate(day.date).md}</span>
       <span className="text-xs leading-none">{number}日目</span>
     </span>
   );
@@ -175,7 +174,7 @@ function Stamp({ day, number }: { day: Day; number: number }) {
 
 /** A flight, stay or reservation is linked once per day: on its first stop, not again on arrival. */
 function isFirstMention(day: Day, index: number) {
-  const ref = (e: Entry) => (e.kind === "stop" ? (e.flight ?? e.stay ?? e.reservation) : undefined);
+  const ref = (e: Entry) => (e.kind === "stop" ? bookingOf(e) : undefined);
   const id = ref(day.entries[index]);
   return id !== undefined && day.entries.findIndex((e) => ref(e) === id) === index;
 }
@@ -186,17 +185,10 @@ function isFirstMention(day: Day, index: number) {
  */
 function mapTarget(trip: Trip, stop: Stop): { query: string; name: string } | undefined {
   if (stop.place?.mapQuery) return { query: stop.place.mapQuery, name: stop.place.name };
-  if (stop.stay) {
-    const stay = trip.stays.find((s) => s.id === stop.stay);
-    if (stay) return { query: stay.mapQuery, name: stay.name };
-  }
-  if (stop.flight) {
-    const flight = trip.flights.find((f) => f.id === stop.flight);
-    if (flight) {
-      const end = stop.time === flight.to.time ? flight.to : flight.from;
-      return { query: `${end.code} airport`, name: `${end.airport}の空港` };
-    }
-  }
+  const stay = stayOf(trip, stop);
+  if (stay) return { query: stay.mapQuery, name: stay.name };
+  const end = flightEndOf(trip, stop);
+  if (end) return { query: `${end.code} airport`, name: `${end.airport}の空港` };
   if (stop.at) return { query: `${stop.at[1]},${stop.at[0]}`, name: stop.title };
   return undefined;
 }
@@ -215,7 +207,7 @@ function StopRow({
   linkBooking: boolean;
 }) {
   const otherZone = stop.timeZone !== day.timeZone ? stop.timeZone : undefined;
-  const booking = linkBooking ? (stop.flight ?? stop.stay ?? stop.reservation) : undefined;
+  const booking = linkBooking ? bookingOf(stop) : undefined;
   const bookingLabel = stop.flight
     ? "フライトの予約詳細"
     : stop.stay
@@ -239,7 +231,7 @@ function StopRow({
           <h3 className="min-w-0 flex-1 text-lg font-bold">{stop.title}</h3>
           {(map || booking) && (
             <span className="flex shrink-0 gap-2">
-              {map && <MapLink query={map.query} name={map.name} icon />}
+              {map && <MapLink query={map.query} name={map.name} />}
               {booking && (
                 <a
                   href={routeHref({ view: "bookings", param: booking })}
@@ -294,8 +286,8 @@ function StopRow({
  */
 function overnightFlight(trip: Trip, day: Day): Move | undefined {
   const first = day.entries[0];
-  if (first?.kind !== "stop" || !first.flight) return undefined;
-  const flight = trip.flights.find((f) => f.id === first.flight);
+  if (first?.kind !== "stop") return undefined;
+  const flight = flightOf(trip, first);
   if (!flight || flight.from.date >= day.date) return undefined;
   const { from, to } = flight;
   return {
@@ -354,35 +346,15 @@ function NowRow({ day, now }: { day: Day; now: number }) {
 }
 
 function PlaceDetails({ place, rates }: { place: Place; rates: Rate[] }) {
-  const fee = typeof place.fee === "object" ? formatWithYen(place.fee, rates) : place.fee;
-  const facts: [string, string][] = [];
-  if (place.hours) facts.push(["営業時間", place.hours]);
-  if (fee) facts.push(["料金", fee]);
-  if (place.altitude !== undefined)
-    facts.push(["標高", `${place.altitude.toLocaleString("ja-JP")}m`]);
-
-  if (
-    !place.photo &&
-    !place.description &&
-    !place.highlights?.length &&
-    facts.length === 0 &&
-    !place.website &&
-    !place.unconfirmed
-  )
-    return null;
+  const facts = placeFacts(place, rates);
   return (
-    <div className="mt-2 flex flex-col gap-2">
+    <div className="mt-2 flex flex-col gap-2 empty:hidden">
       {place.photo && (
-        <figure>
-          <Photo
-            photo={place.photo}
-            sizes="(min-width: 768px) 544px, calc(100vw - 112px)"
-            className="aspect-[16/9] w-full rounded-lg"
-          />
-          <figcaption>
-            <PhotoCredit id={place.photo.credit} className="mt-1 text-right text-ink-2/70" />
-          </figcaption>
-        </figure>
+        <CreditedPhoto
+          photo={place.photo}
+          sizes="(min-width: 768px) 544px, calc(100vw - 112px)"
+          className="aspect-[16/9] w-full rounded-lg"
+        />
       )}
       {place.description && <p>{place.description}</p>}
       {place.highlights && place.highlights.length > 0 && (
@@ -408,12 +380,7 @@ function PlaceDetails({ place, rates }: { place: Place; rates: Rate[] }) {
       {(place.website || place.unconfirmed) && (
         <p className="flex flex-wrap items-center gap-2">
           {place.website && <SiteLink href={place.website} name={place.name} />}
-          {place.unconfirmed && (
-            <>
-              <Unconfirmed />
-              <span className="text-xs text-ink-2">出発前に公式情報を確認</span>
-            </>
-          )}
+          {place.unconfirmed && <UnconfirmedNote />}
         </p>
       )}
     </div>

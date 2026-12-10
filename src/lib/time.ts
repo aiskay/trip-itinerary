@@ -45,9 +45,29 @@ export function daysBetween(a: string, b: string) {
   return Math.round((utc(b) - utc(a)) / 86_400_000);
 }
 
+/** "3日目 4月24日（土）" */
+export function dayLabel(dayNumber: number, date: string) {
+  return `${dayNumber}日目 ${formatDate(date)}`;
+}
+
+/**
+ * Formatters are slow to build and the page asks for the same few again on every render, so
+ * each one is built once: `kind` names its options.
+ */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function formatter(kind: string, locale: string, options: Intl.DateTimeFormatOptions) {
+  const key = `${kind}|${locale}|${options.timeZone}`;
+  let format = formatters.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, options);
+    formatters.set(key, format);
+  }
+  return format;
+}
+
 /** Today's date (YYYY-MM-DD) as seen in the given time zone. */
 function todayIn(timeZone: string, now: number) {
-  return new Intl.DateTimeFormat("en-CA", {
+  return formatter("date", "en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",
@@ -62,7 +82,7 @@ function toMinutes(time: ClockTime) {
 
 /** "10:42" in the given time zone. */
 export function clockIn(timeZone: string, now: number) {
-  return new Intl.DateTimeFormat("en-GB", {
+  return formatter("clock", "en-GB", {
     timeZone,
     hour: "2-digit",
     minute: "2-digit",
@@ -75,6 +95,9 @@ function minutesIn(timeZone: string, now: number) {
   return toMinutes(clockIn(timeZone, now));
 }
 
+/** Zone names by zone, date, locale and style: fixed for a given date, so read once. */
+const zoneNames = new Map<string, string | undefined>();
+
 /** The zone's name on `date`, read at noon UTC (still `date` from UTC−11 to UTC+11). */
 function intlZoneName(
   timeZone: string,
@@ -82,9 +105,14 @@ function intlZoneName(
   locale: string,
   style: "long" | "longOffset",
 ) {
-  return new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: style })
-    .formatToParts(utc(date, 12))
-    .find((p) => p.type === "timeZoneName")?.value;
+  const key = `${timeZone}|${date}|${locale}|${style}`;
+  if (!zoneNames.has(key)) {
+    const name = formatter(style, locale, { timeZone, timeZoneName: style })
+      .formatToParts(utc(date, 12))
+      .find((p) => p.type === "timeZoneName")?.value;
+    zoneNames.set(key, name);
+  }
+  return zoneNames.get(key);
 }
 
 /** UTC offset of the zone on `date`, in minutes. */

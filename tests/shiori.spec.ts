@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { applyOp, EMPTY_EDITS, isOp } from "../src/lib/cost-edits.ts";
 
 /*
  * Checks every trip must pass. They read dates from the page (data-date on the day tabs),
@@ -32,6 +33,13 @@ async function tripDates(page: Page) {
   return page.getByRole("tab").evaluateAll((tabs) => tabs.map((t) => t.getAttribute("data-date")!));
 }
 
+async function expectNoHorizontalScroll(page: Page) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow, "horizontal scroll").toBeLessThanOrEqual(0);
+}
+
 function collectErrors(page: Page) {
   const errors: string[] = [];
   page.on("console", (msg) => {
@@ -53,10 +61,7 @@ for (const view of VIEWS) {
     await page.waitForLoadState("networkidle");
     await settleMap(page);
 
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow, "horizontal scroll").toBeLessThanOrEqual(0);
+    await expectNoHorizontalScroll(page);
     expect(errors).toEqual([]);
 
     await page.screenshot({
@@ -254,10 +259,7 @@ test("guides open from the list and link back to the day they are visited", asyn
     for (const name of ["背景と歴史", "見どころ", "回り方"]) {
       await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
     }
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow, "horizontal scroll").toBeLessThanOrEqual(0);
+    await expectNoHorizontalScroll(page);
     await page.screenshot({
       path: `artifacts/${info.project.name}-guide-${i + 1}.png`,
       fullPage: true,
@@ -377,16 +379,16 @@ test("costs: with the Worker, everyone edits one list; offline it is read-only",
   page,
 }, info) => {
   test.skip(info.project.name !== "390", "the cost list does not depend on width");
-  // Stand-in for worker/index.ts: one list held in the test, shared by every page load.
-  let shared = { added: [] as unknown[], removed: [] as string[] };
+  // Stand-in for worker/index.ts: one list held in the test, shared by every page load, edited
+  // by the same applyOp as the Worker's.
+  let shared = EMPTY_EDITS;
   let online = true;
   await page.route("**/api/costs", async (route) => {
     if (!online) return route.abort("internetdisconnected");
     const request = route.request();
     if (request.method() === "POST") {
-      const op = request.postDataJSON();
-      if (op.type === "add") shared = { ...shared, added: [...shared.added, op.item] };
-      if (op.type === "remove") shared = { ...shared, removed: [...shared.removed, op.id] };
+      const op: unknown = request.postDataJSON();
+      if (isOp(op)) shared = applyOp(shared, op);
     }
     await route.fulfill({ json: shared });
   });

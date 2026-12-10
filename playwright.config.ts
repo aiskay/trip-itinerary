@@ -1,8 +1,9 @@
 import { defineConfig } from "@playwright/test";
+import { DEFAULT_TRIP, distDir, rel } from "./scripts/trips.mjs";
 
 // Tests run against the production build in dist/<trip>/ (`vp run e2e <slug>` builds first).
 // Port 4174, apart from `vp run preview` (4173), so a preview of another trip is never reused.
-const trip = process.env.TRIP ?? "sample";
+const trip = process.env.TRIP ?? DEFAULT_TRIP;
 const port = 4174;
 
 const mobile = { isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
@@ -19,7 +20,7 @@ export default defineConfig({
   },
   webServer: {
     // --bypass-lock: Vite+ allows one preview per project; this lets tests run beside `vp run preview`.
-    command: `vp preview --outDir dist/${trip} --port ${port} --strictPort --bypass-lock`,
+    command: `vp preview --outDir ${rel(distDir(trip))} --port ${port} --strictPort --bypass-lock`,
     url: `http://localhost:${port}/`,
     reuseExistingServer: false,
   },

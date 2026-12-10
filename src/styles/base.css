@@ -11,7 +11,7 @@
     text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
-    scroll-padding-top: 104px; /* 固定した日付の路線図に見出しが隠れないように */
+    scroll-padding-top: 104px; /* 上に残る帯（地図の画面の地域の切り替え）に見出しが隠れないように */
   }
 
   @media (min-width: 1024px) {
@@ -226,7 +226,8 @@
 
   /* ---------- 動き ----------
    * 操作に応えて動く（押した・選んだものが変わったと分かるように）。短く、待たせない。
-   * 自動で動くのは、表紙の写真が開いたときに 1 回落ち着くのと、旅行中の「いま」の点が 3 回脈打つのだけ。
+   * 自動で動くのは、日を開いたときにスタンプが押されるのと、表紙の写真が開いたときに 1 回落ち着くのと、
+   * 旅行中の「いま」の点が 3 回脈打つのだけ。
    * prefers-reduced-motion ではすべて止める（このファイルの最後）。印刷でも止める（print.css）。
    */
   @keyframes rise {

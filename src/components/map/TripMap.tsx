@@ -1,15 +1,11 @@
 import {
   GeolocateControl,
   Map as MapLibre,
-  NavigationControl,
   Popup,
-  setWorkerUrl,
   type GeoJSONSource,
   type LngLatBoundsLike,
 } from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   boundsOf,
   groupLegs,
@@ -19,17 +15,13 @@ import {
   type MapPoint,
   type TripGeometry,
 } from "../../lib/geo";
-import { useMedia } from "../../lib/media";
-import { formatDate } from "../../lib/time";
+import { prefersReducedMotion, useMedia } from "../../lib/media";
+import { routeHref } from "../../lib/route";
+import { dayLabel } from "../../lib/time";
 import type { LngLat, Trip } from "../../types/trip";
-import "./map.css";
-import { LOCALE, supportsWebGL } from "./shared";
-import { baseStyle } from "./style";
+import { MapFrame } from "./MapFrame";
+import { createBaseMap, supportsWebGL, themeColors } from "./shared";
 
-// The worker is bundled as a separate file next to the app (no CDN).
-setWorkerUrl(workerUrl);
-
-const GROUND = ["car", "taxi", "bus", "train", "cablecar", "boat"];
 const KIND_RANK = { airport: 0, stay: 1, sight: 2, stop: 3 };
 
 /** Zoom rounded to half steps: points are regrouped only when it changes. */
@@ -53,8 +45,8 @@ export type TripMapProps = {
 /**
  * 地図。旅程から作った点と線（src/lib/geo.ts）を、OpenFreeMap の地図の上に旅の色で描く。
  * 背景の地図は通信が必要。通信がなくても、経路と地点は描いたまま案内を出す。
+ * 端末のライトとダークが切り替わったら作り直し、どちらの配色でも描く。
  */
-/** Rebuilds the map when the device switches between light and dark, so both palettes apply. */
 export default function TripMap(props: TripMapProps) {
   const dark = useMedia("(prefers-color-scheme: dark)");
   return <ThemedMap key={dark ? "dark" : "light"} dark={dark} {...props} />;
@@ -81,10 +73,14 @@ function ThemedMap({
   const [zoom, setZoom] = useState<number>();
   const groupsRef = useRef<MapGroup[]>([]);
   // The whole trip frames the flight arcs too: a long great circle bulges far past its ends.
-  const whole = boundsOf([
-    ...geometry.points.map((p) => p.coords),
-    ...geometry.legs.flatMap((leg) => leg.path),
-  ]);
+  const whole = useMemo(
+    () =>
+      boundsOf([
+        ...geometry.points.map((p) => p.coords),
+        ...geometry.legs.flatMap((leg) => leg.path),
+      ]),
+    [geometry],
+  );
   const target = frame ?? whole;
 
   useEffect(() => {
@@ -94,22 +90,15 @@ function ThemedMap({
   // Create the map once. Later prop changes move the camera or restyle the data instead.
   useEffect(() => {
     if (!container.current || !webgl) return;
-    const map = new MapLibre({
-      container: container.current,
-      style: baseStyle(dark),
-      bounds: target as LngLatBoundsLike | undefined,
-      fitBoundsOptions: { padding: padding(container.current, !frame), maxZoom: 15 },
-      attributionControl: { compact: true },
-      locale: LOCALE,
-      maxZoom: 18,
-      dragRotate: false,
-      pitchWithRotate: false,
-      touchPitch: false,
-      localIdeographFontFamily: "'IBM Plex Sans JP', 'Hiragino Sans', 'Noto Sans JP', sans-serif",
-    });
-    map.touchZoomRotate.disableRotation();
-    map.keyboard.disableRotation();
-    map.addControl(new NavigationControl({ showCompass: false }), "top-right");
+    const map = createBaseMap(
+      {
+        dark,
+        container: container.current,
+        bounds: target as LngLatBoundsLike | undefined,
+        fitBoundsOptions: { padding: padding(container.current, !frame), maxZoom: 15 },
+      },
+      () => setOffline(true),
+    );
     map.addControl(
       new GeolocateControl({
         positionOptions: { enableHighAccuracy: true },
@@ -117,12 +106,6 @@ function ThemedMap({
       }),
       "top-right",
     );
-    // Registering a handler also keeps MapLibre from logging every failed tile to the console.
-    map.on("error", (event) => {
-      if (!navigator.onLine || /fetch|network/i.test(String(event.error?.message))) {
-        setOffline(true);
-      }
-    });
     map.on("load", () => {
       addRoute(map, themeColors());
       // One handler for every click: a dot opens its bubble, anywhere else closes it.
@@ -168,7 +151,7 @@ function ThemedMap({
       type: "FeatureCollection",
       features: groupLegs(geometry.legs, groups).map((leg) => ({
         type: "Feature",
-        properties: { mode: leg.mode, focus: !focusDay || leg.days.includes(focusDay) },
+        properties: { line: leg.line, focus: !focusDay || leg.days.includes(focusDay) },
         geometry: { type: "LineString", coordinates: leg.path },
       })),
     });
@@ -234,26 +217,17 @@ function ThemedMap({
     }
   }, [ready, selected, geometry, trip]);
 
-  if (!webgl) {
-    return (
-      <div
-        className={`grid place-items-center bg-mist p-6 text-center text-ink-2 ${className ?? ""}`}
-      >
-        この端末は地図の表示に非対応。旅程の各予定からマップアプリを開ける。
-      </div>
-    );
-  }
-
   return (
-    <div className={`relative bg-mist ${className ?? ""}`}>
-      {/* size-full, not absolute: maplibre-gl.css (unlayered) sets position: relative on it. */}
-      <div ref={container} role="region" aria-label={label} className="size-full" />
-      {offline && (
-        <p className="absolute inset-x-3 bottom-3 z-[2] rounded-md bg-night px-4 py-3 text-sm text-on-night shadow-float md:right-auto md:max-w-[360px]">
-          オフラインのため背景の地図は非表示。ルートと地点のみ表示。
-        </p>
-      )}
-    </div>
+    <MapFrame
+      mapRef={container}
+      webgl={webgl}
+      label={label}
+      unsupported="この端末は地図の表示に非対応。旅程の各予定からマップアプリを開ける。"
+      offline={offline}
+      offlineNote="オフラインのため背景の地図は非表示。ルートと地点のみ表示。"
+      className={className}
+      noteClassName="md:right-auto md:max-w-[360px]"
+    />
   );
 }
 
@@ -274,22 +248,6 @@ function padding(el: HTMLElement, whole = false) {
     : { top: 80, bottom: 80, left: 112, right: 128 };
 }
 
-function prefersReducedMotion() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-/** The page's own colors, so the dots match the legend in light and dark. */
-function themeColors() {
-  const style = getComputedStyle(document.documentElement);
-  const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
-  const ink = read("--color-ink", "#172238");
-  return {
-    ink,
-    paper: read("--color-paper", "#ffffff"),
-    accent: read("--trip-accent", ink),
-  };
-}
-
 /** Route lines and stops, drawn above the base map. Same rules as the timeline: air is dashed. */
 function addRoute(
   map: MapLibre,
@@ -306,7 +264,7 @@ function addRoute(
     id: "legs-case",
     type: "line",
     source: "legs",
-    filter: ["in", ["get", "mode"], ["literal", GROUND]],
+    filter: ["==", ["get", "line"], "ground"],
     layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": paper, "line-width": 7, "line-opacity": fade(1, 0.4) },
   });
@@ -314,7 +272,7 @@ function addRoute(
     id: "legs-ground",
     type: "line",
     source: "legs",
-    filter: ["in", ["get", "mode"], ["literal", GROUND]],
+    filter: ["==", ["get", "line"], "ground"],
     layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": accent, "line-width": 3.5, "line-opacity": fade(1, 0.3) },
   });
@@ -322,7 +280,7 @@ function addRoute(
     id: "legs-foot",
     type: "line",
     source: "legs",
-    filter: ["in", ["get", "mode"], ["literal", ["walk", "unknown"]]],
+    filter: ["==", ["get", "line"], "foot"],
     layout: { "line-cap": "round", "line-join": "round" },
     paint: {
       "line-color": accent,
@@ -335,7 +293,7 @@ function addRoute(
     id: "legs-air",
     type: "line",
     source: "legs",
-    filter: ["==", ["get", "mode"], "flight"],
+    filter: ["==", ["get", "line"], "air"],
     paint: {
       "line-color": accent,
       "line-width": 2,
@@ -446,11 +404,11 @@ function bubble(trip: Trip, point: MapPoint) {
   for (const visit of point.visits) {
     const item = document.createElement("li");
     const link = document.createElement("a");
-    link.href = `#plan/${visit.day}`;
+    link.href = routeHref({ view: "plan", param: String(visit.day) });
     link.className = "flex min-h-tap items-center gap-2 border-t border-rule text-sm text-ink";
     const when = document.createElement("span");
     when.className = "num shrink-0 font-bold";
-    when.textContent = `${visit.day}日目 ${formatDate(trip.days[visit.day - 1].date)}`;
+    when.textContent = dayLabel(visit.day, trip.days[visit.day - 1].date);
     const what = document.createElement("span");
     what.className = "min-w-0";
     what.textContent = `${visit.time ?? ""} ${visit.title}`.trim();

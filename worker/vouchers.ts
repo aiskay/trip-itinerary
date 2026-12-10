@@ -1,9 +1,12 @@
 import {
+  cleanText,
   isFileType,
   isVoucherList,
   isVoucherUrl,
+  newVoucherBase,
   VOUCHER_FILE_MAX,
   VOUCHER_LABEL_MAX,
+  VOUCHER_NAME_MAX,
   VOUCHERS_MAX,
   type VoucherMeta,
 } from "../src/lib/voucher-meta";
@@ -24,10 +27,9 @@ import { json } from "./types";
 
 const LIST = "list";
 const CHUNK = 1024 * 1024;
-const chunkKey = (id: string, i: number) => `chunk:${id}:${i}`;
-
-const text = (v: unknown, max: number) =>
-  typeof v === "string" && v.trim().length > 0 && v.length <= max ? v.trim() : undefined;
+/** Keys of a file's chunks, in order (at most 8: the file is at most 8 MiB). */
+const chunkKeys = (id: string, size: number) =>
+  Array.from({ length: Math.ceil(size / CHUNK) }, (_, i) => `chunk:${id}:${i}`);
 
 export class VoucherStore {
   private list: VoucherMeta[] = [];
@@ -64,10 +66,10 @@ export class VoucherStore {
   }
 
   private meta(booking: unknown, label: unknown) {
-    const b = text(booking, VOUCHER_LABEL_MAX);
-    const l = text(label, VOUCHER_LABEL_MAX);
+    const b = cleanText(booking, VOUCHER_LABEL_MAX);
+    const l = cleanText(label, VOUCHER_LABEL_MAX);
     if (!b || !l || this.list.length >= VOUCHERS_MAX) return undefined;
-    return { id: crypto.randomUUID(), booking: b, label: l, addedAt: new Date().toISOString() };
+    return newVoucherBase(b, l);
   }
 
   private async addLink(request: Request) {
@@ -85,7 +87,7 @@ export class VoucherStore {
 
   private async addFile(request: Request, url: URL) {
     const type = request.headers.get("content-type")?.split(";")[0].trim();
-    const name = text(url.searchParams.get("name"), 200);
+    const name = cleanText(url.searchParams.get("name"), VOUCHER_NAME_MAX);
     const base = this.meta(url.searchParams.get("booking"), url.searchParams.get("label"));
     if (!base || !name || !isFileType(type)) return json({ error: "input" }, 400);
     const length = Number(request.headers.get("content-length") ?? "0");
@@ -94,9 +96,11 @@ export class VoucherStore {
     if (bytes.length === 0 || bytes.length > VOUCHER_FILE_MAX) {
       return json({ error: "size" }, 413);
     }
-    for (let i = 0; i * CHUNK < bytes.length; i++) {
-      await this.state.storage.put(chunkKey(base.id, i), bytes.slice(i * CHUNK, (i + 1) * CHUNK));
-    }
+    // slice, not subarray: a view would be stored with its whole buffer.
+    const chunks = chunkKeys(base.id, bytes.length).map(
+      (key, i) => [key, bytes.slice(i * CHUNK, (i + 1) * CHUNK)] as const,
+    );
+    await this.state.storage.put(Object.fromEntries(chunks));
     await this.saveList([...this.list, { ...base, kind: "file", name, type, size: bytes.length }]);
     return json(this.list);
   }
@@ -104,9 +108,11 @@ export class VoucherStore {
   private async file(id: string) {
     const meta = this.list.find((v) => v.id === id);
     if (!meta || meta.kind !== "file") return json({ error: "not found" }, 404);
+    const keys = chunkKeys(id, meta.size);
+    const parts = await this.state.storage.get<Uint8Array>(keys);
     const body = new Uint8Array(meta.size);
-    for (let i = 0; i * CHUNK < meta.size; i++) {
-      const part = await this.state.storage.get<Uint8Array>(chunkKey(id, i));
+    for (const [i, key] of keys.entries()) {
+      const part = parts.get(key);
       if (!part) return json({ error: "missing" }, 500);
       body.set(part, i * CHUNK);
     }
@@ -124,9 +130,7 @@ export class VoucherStore {
     const meta = this.list.find((v) => v.id === id);
     if (!meta) return json(this.list);
     await this.saveList(this.list.filter((v) => v.id !== id));
-    if (meta.kind === "file") {
-      for (let i = 0; i * CHUNK < meta.size; i++) await this.state.storage.delete(chunkKey(id, i));
-    }
+    if (meta.kind === "file") await this.state.storage.delete(chunkKeys(id, meta.size));
     return json(this.list);
   }
 }

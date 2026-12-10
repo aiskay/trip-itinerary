@@ -32,6 +32,22 @@ export function Photo({ photo, sizes, className, priority = false }: Props) {
   );
 }
 
+/** A photo with its credit right under it (the credit always sits beside its photo). */
+export function CreditedPhoto({
+  className,
+  figureClassName,
+  ...props
+}: Props & { figureClassName?: string }) {
+  return (
+    <figure className={figureClassName}>
+      <Photo {...props} className={className} />
+      <figcaption>
+        <PhotoCredit id={props.photo.credit} className="mt-1 text-right text-ink-2/70" />
+      </figcaption>
+    </figure>
+  );
+}
+
 /**
  * 写真の出典。写真のそばに、目立たない小さな文字で出す（作者とライセンス。改変の有無は出さない＝ユーザーの指定）。
  * 作者名は元のページへ、ライセンス名はライセンスの本文へリンクする。下線は指を乗せたときだけ。

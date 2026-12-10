@@ -1,14 +1,14 @@
 import { BookOpen, ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
 import { lazy, Suspense, type ReactNode } from "react";
 import { boundsOf } from "../lib/geo";
-import { formatWithYen } from "../lib/money";
+import { placeFacts } from "../lib/place";
 import { routeHref } from "../lib/route";
-import { formatDate, formatDuration } from "../lib/time";
+import { dayLabel, formatDuration } from "../lib/time";
 import type { Guide, LngLat, Place, Stop, Trip } from "../types/trip";
 import type { GuidePoint } from "./map/GuideMap";
 import { ACTION, BLOCK_TITLE, TAP_LINK, VIEW_SECTION, VIEW_TITLE } from "./classes";
-import { Unconfirmed } from "./Marks";
-import { Photo, PhotoCredit } from "./Photo";
+import { UnconfirmedNote } from "./Marks";
+import { CreditedPhoto, Photo } from "./Photo";
 
 // Loaded only when a guide with a map is opened, like the trip map.
 const GuideMap = lazy(() => import("./map/GuideMap"));
@@ -95,7 +95,7 @@ function GuideList({ trip }: { trip: Trip }) {
                     <span className="mt-1 block text-sm text-ink-2">{guide.summary}</span>
                     {visits[0] && (
                       <span className="num mt-1 block text-xs font-bold">
-                        {visits[0].day}日目 {formatDate(visits[0].date)}
+                        {dayLabel(visits[0].day, visits[0].date)}
                       </span>
                     )}
                   </span>
@@ -110,12 +110,15 @@ function GuideList({ trip }: { trip: Trip }) {
   );
 }
 
-const SECTIONS = [
-  { id: "guide-history", label: "背景と歴史" },
-  { id: "guide-sights", label: "見どころ" },
-  { id: "guide-routes", label: "回り方" },
-  { id: "guide-cautions", label: "注意" },
-] as const;
+/** The article's sections, in order. The links at the top jump to them. */
+const SECTIONS = {
+  history: { id: "guide-history", label: "背景と歴史" },
+  sights: { id: "guide-sights", label: "見どころ" },
+  routes: { id: "guide-routes", label: "回り方" },
+  cautions: { id: "guide-cautions", label: "注意" },
+} as const;
+
+type Section = (typeof SECTIONS)[keyof typeof SECTIONS];
 
 /** 場所ごとのガイド: 概要と基本情報、旅程での予定、背景と歴史、見どころ、回り方、注意、出典。 */
 function GuideArticle({ trip, guide }: { trip: Trip; guide: Guide }) {
@@ -123,18 +126,12 @@ function GuideArticle({ trip, guide }: { trip: Trip; guide: Guide }) {
   const place = placeOf(visits);
   const rates = trip.budget?.rates ?? [];
   const area = trip.mapAreas?.find((a) => a.id === guide.area)?.name;
-  const facts: [string, string][] = [];
-  if (place?.hours) facts.push(["営業時間", place.hours]);
-  if (place?.fee)
-    facts.push([
-      "料金",
-      typeof place.fee === "object" ? formatWithYen(place.fee, rates) : place.fee,
-    ]);
-  if (place?.altitude !== undefined)
-    facts.push(["標高", `${place.altitude.toLocaleString("ja-JP")}m`]);
+  const facts = place ? placeFacts(place, rates) : [];
   if (place?.stay) facts.push(["見学の目安", formatDuration(place.stay)]);
   const map = guideMap(guide);
-  const sections = SECTIONS.filter((s) => s.id !== "guide-cautions" || guide.cautions?.length);
+  const sections = Object.values(SECTIONS).filter(
+    (s) => s !== SECTIONS.cautions || guide.cautions?.length,
+  );
 
   return (
     <article aria-labelledby="guide-title" className={`${VIEW_SECTION} flow-text`}>
@@ -144,16 +141,12 @@ function GuideArticle({ trip, guide }: { trip: Trip; guide: Guide }) {
       </a>
 
       {guide.photo && (
-        <figure className="mt-2">
-          <Photo
-            photo={guide.photo}
-            sizes="(min-width: 1024px) 880px, (min-width: 768px) 640px, calc(100vw - 32px)"
-            className="aspect-[16/9] w-full rounded-lg"
-          />
-          <figcaption>
-            <PhotoCredit id={guide.photo.credit} className="mt-1 text-right text-ink-2/70" />
-          </figcaption>
-        </figure>
+        <CreditedPhoto
+          photo={guide.photo}
+          sizes="(min-width: 1024px) 880px, (min-width: 768px) 640px, calc(100vw - 32px)"
+          className="aspect-[16/9] w-full rounded-lg"
+          figureClassName="mt-2"
+        />
       )}
 
       <header className="mt-4">
@@ -164,8 +157,7 @@ function GuideArticle({ trip, guide }: { trip: Trip; guide: Guide }) {
         <p className="mt-2">{guide.summary}</p>
         {guide.unconfirmed && (
           <p className="mt-2 flex flex-wrap items-center gap-2">
-            <Unconfirmed />
-            <span className="text-xs text-ink-2">出発前に公式情報を確認</span>
+            <UnconfirmedNote />
           </p>
         )}
       </header>
@@ -189,7 +181,7 @@ function GuideArticle({ trip, guide }: { trip: Trip; guide: Guide }) {
               <li key={`${day}-${stop.title}`}>
                 <a href={routeHref({ view: "plan", param: String(day) })} className={ACTION}>
                   <span className="num">
-                    {day}日目 {formatDate(date)}
+                    {dayLabel(day, date)}
                     {stop.time && ` ${stop.time}`}
                   </span>
                 </a>
@@ -214,7 +206,7 @@ function GuideArticle({ trip, guide }: { trip: Trip; guide: Guide }) {
       </nav>
 
       <div className="mt-4 grid gap-3">
-        <GuideSection id="guide-history" title="背景と歴史">
+        <GuideSection section={SECTIONS.history}>
           <div className="grid gap-3">
             {guide.history.map((paragraph) => (
               <p key={paragraph}>{paragraph}</p>
@@ -222,7 +214,7 @@ function GuideArticle({ trip, guide }: { trip: Trip; guide: Guide }) {
           </div>
         </GuideSection>
 
-        <GuideSection id="guide-sights" title="見どころ">
+        <GuideSection section={SECTIONS.sights}>
           <ul className="divide-y divide-rule">
             {guide.sights.map((sight, i) => (
               <li key={sight.id} className="py-4 first:pt-0 last:pb-0">
@@ -231,19 +223,12 @@ function GuideArticle({ trip, guide }: { trip: Trip; guide: Guide }) {
                   {sight.name}
                 </h4>
                 {sight.photo && (
-                  <figure className="mt-2">
-                    <Photo
-                      photo={sight.photo}
-                      sizes="(min-width: 1024px) 832px, (min-width: 768px) 592px, calc(100vw - 64px)"
-                      className="aspect-[3/2] w-full rounded-md"
-                    />
-                    <figcaption>
-                      <PhotoCredit
-                        id={sight.photo.credit}
-                        className="mt-1 text-right text-ink-2/70"
-                      />
-                    </figcaption>
-                  </figure>
+                  <CreditedPhoto
+                    photo={sight.photo}
+                    sizes="(min-width: 1024px) 832px, (min-width: 768px) 592px, calc(100vw - 64px)"
+                    className="aspect-[3/2] w-full rounded-md"
+                    figureClassName="mt-2"
+                  />
                 )}
                 <p className="mt-2">{sight.body}</p>
               </li>
@@ -251,7 +236,7 @@ function GuideArticle({ trip, guide }: { trip: Trip; guide: Guide }) {
           </ul>
         </GuideSection>
 
-        <GuideSection id="guide-routes" title="回り方">
+        <GuideSection section={SECTIONS.routes}>
           {map && (
             <figure className="mb-6">
               <Suspense
@@ -317,7 +302,7 @@ function GuideArticle({ trip, guide }: { trip: Trip; guide: Guide }) {
         </GuideSection>
 
         {guide.cautions && guide.cautions.length > 0 && (
-          <GuideSection id="guide-cautions" title="注意">
+          <GuideSection section={SECTIONS.cautions}>
             <ul className="grid gap-2">
               {guide.cautions.map((caution) => (
                 <li key={caution} className="flex gap-2">
@@ -414,7 +399,13 @@ function SightNumber({ n, label, small = false }: { n: number; label?: string; s
   );
 }
 
-function GuideSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function GuideSection({
+  section: { id, label },
+  children,
+}: {
+  section: Section;
+  children: ReactNode;
+}) {
   return (
     <section
       aria-labelledby={`${id}-title`}
@@ -422,7 +413,7 @@ function GuideSection({ id, title, children }: { id: string; title: string; chil
       className="scroll-mt-6 rounded-lg bg-paper p-4 md:p-6"
     >
       <h3 id={`${id}-title`} className={BLOCK_TITLE}>
-        {title}
+        {label}
       </h3>
       <div className="mt-2">{children}</div>
     </section>

@@ -22,7 +22,7 @@ vp run dev <slug>         # 開発サーバー（例: vp run dev sample）
 vp run build <slug>       # dist/<slug>/ に出力する。Drop するときはこのフォルダ
 vp run preview <slug>     # dist/<slug>/ を http://localhost:4173 で配信
 vp run e2e <slug>         # build のあと Playwright（4 つの幅・操作・オフライン・印刷）
-vp run check-dist <slug>  # 公開前チェック（ファイル数、noindex、個人情報らしき文字列、要確認の残り）
+vp run check-dist <slug>  # 公開前チェック（ファイル数、noindex、個人情報らしき文字列、写真の撮影情報、要確認の残り）
 vp run deploy <slug>      # build・check-dist のあと Workers に公開する（deploy.jsonc が要る。--dry-run で確かめるだけ）
 vp check                  # 整形・lint・型検査（gitignore された旅のリポジトリは対象外）
 vp run typecheck          # 旅のリポジトリを含めた型検査（tsc）
@@ -81,7 +81,7 @@ dist/<slug>/         ビルド結果。Cloudflare Drop にはこのフォルダ�
 - 影は浮いているもの（下部ナビ、地図の操作、吹き出し）だけ。券は地の色との差で見せ、影を付けない。飾りのグラデーションとすりガラスは使わない。
 - 地図は平面（メルカトル）。地球儀にしない。
 - 英語の小見出し、全部大文字のラベル、中黒（・）でつないだ付帯情報、`→` を付けたリンク文字を使わない。
-- 自動で動くのは、日を開いたときにスタンプが押される 1 回だけ。`prefers-reduced-motion` では止める。
+- 自動で動くのは 3 つだけ。日を開いたときにスタンプが押される、ページを開いたときに表紙の写真と旅の名前が 1 回落ち着く、旅行中の「いま」の点が 3 回脈打って止まる。ほかの動きは操作（日や画面の切り替え、予約へのジャンプ、持ち物のチェック、地図の選択など）に応えるもので、短く終わる。`prefers-reduced-motion` と印刷では止める。
 
 ## UX とアクセシビリティ
 
@@ -113,7 +113,7 @@ dist/<slug>/         ビルド結果。Cloudflare Drop にはこのフォルダ�
 - 外部への通信は、地図の背景タイル（OpenFreeMap、キー不要）と、同じ公開先の `/api/costs`・`/api/vouchers` だけ。ほかの外部サービスを足すときはユーザーに確認する。
 - 地図の点と線はデータの座標（`coords`・`at`・`airports`）から作る。実行時に住所を検索しない。
 - `base: './'` なので、アセットは相対パスで解決される。ルート相対パス（`/foo.png`）を書かない。
-- 写真は `import photo from "./images/x.jpg?photo"` で読み込む（480 / 800 / 1200px の AVIF と JPEG が作られる）。表紙以外は遅延読み込みする。
+- 写真は `import photo from "./images/x.jpg?photo"` で読み込む（480 / 800 / 1200px の AVIF と JPEG が作られ、撮影場所などの情報は消える）。表紙以外は遅延読み込みする。
 - 依存パッケージを増やす前に、ユーザーに確認する。
 - 秘密情報（API キー、`.env`）をコミットしない。
 

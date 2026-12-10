@@ -73,7 +73,6 @@
   --spacing: initial;
   --spacing-*: initial;
   --spacing-0: 0px;
-  --spacing-px: 1px;
   --spacing-1: 4px;
   --spacing-2: 8px;
   --spacing-3: 12px;
@@ -84,7 +83,6 @@
   --spacing-16: 64px;
   --spacing-tap: 44px; /* 最小タップ領域 */
   --spacing-stub: 64px; /* チケットの半券（時刻）の幅 */
-  --spacing-station: 88px; /* 日付の駅 1 つ分の幅 */
   --spacing-measure: 640px; /* 本文の最大幅（約 40 字） */
   --spacing-rail: 240px; /* PC の左列（日付の路線図） */
   --spacing-panel: 400px; /* PC の地図の横の一覧 */
@@ -111,7 +109,7 @@
   --breakpoint-xl: 1280px;
 
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
-  /* 日を開いたとき、その日のスタンプが押される（自動で動くのはこれだけ） */
+  /* 日を開いたとき、その日のスタンプが押される（自動で動くものは base.css の「動き」） */
   --animate-stamp: stamp 360ms var(--ease-out) both;
 
   @keyframes stamp {

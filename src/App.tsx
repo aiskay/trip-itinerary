@@ -1,5 +1,5 @@
 import trip from "@trip/trip";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, memo, Suspense, useEffect, useRef, useState } from "react";
 import { Bookings } from "./components/Bookings";
 import { Hero, TopBar } from "./components/Cover";
 import { DayPlan } from "./components/DayPlan";
@@ -134,12 +134,7 @@ export function App() {
                 </div>
               )}
             </div>
-            {/* Printing shows every day, one per page. */}
-            <div data-print="only" className="hidden">
-              {trip.days.map((day, i) => (
-                <DayPlan key={day.date} trip={trip} day={day} number={i + 1} now={now} />
-              ))}
-            </div>
+            <PrintDays />
           </>
         )}
         {route.view === "map" && <MapView trip={trip} geometry={geometry} area={mapArea} />}
@@ -152,6 +147,20 @@ export function App() {
     </CreditsContext>
   );
 }
+
+/**
+ * Printing shows every day, one per page. Hidden on screen, and drawn once: it has no props, so
+ * picking a day or the minute tick does not redraw every day (the "いま" mark is not printed).
+ */
+const PrintDays = memo(function PrintDays() {
+  return (
+    <div data-print="only" className="hidden">
+      {trip.days.map((day, i) => (
+        <DayPlan key={day.date} trip={trip} day={day} number={i + 1} />
+      ))}
+    </div>
+  );
+});
 
 /** PC only: the day's route beside the timeline, framed on the day's area. */
 function DayMap({ day }: { day: number }) {

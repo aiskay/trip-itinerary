@@ -1,9 +1,13 @@
 // The few Workers runtime types used here (no @cloudflare/workers-types dependency).
 
+/** Each call is atomic. The array forms take up to 128 keys. */
 export type Storage = {
   get<T>(key: string): Promise<T | undefined>;
+  get<T>(keys: string[]): Promise<Map<string, T>>;
   put(key: string, value: unknown): Promise<void>;
+  put(entries: Record<string, unknown>): Promise<void>;
   delete(key: string): Promise<boolean>;
+  delete(keys: string[]): Promise<number>;
 };
 
 export type DurableObjectState = {

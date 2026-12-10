@@ -1,9 +1,20 @@
-import { Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
+import { isObject } from "../lib/guards";
 import { sortByOrder, useReorder } from "../lib/reorder";
+import { readJson, storageKey, writeJson } from "../lib/sync";
 import type { Trip } from "../types/trip";
-import { BLOCK_TITLE, TAP_LINK, VIEW_SECTION, VIEW_TITLE } from "./classes";
+import {
+  BLOCK_TITLE,
+  FIELD,
+  FIELD_INPUT,
+  SUBMIT,
+  TAP_LINK,
+  VIEW_SECTION,
+  VIEW_TITLE,
+} from "./classes";
 import { Costs } from "./Costs";
+import { RemoveButton } from "./Marks";
 import { ReorderHandle } from "./Reorder";
 
 /** 情報: メモ、持ち物、費用。PC では 2 列に分ける。写真の出典は各写真のそばに出す。 */
@@ -40,7 +51,7 @@ export function InfoView({ trip }: { trip: Trip }) {
             </ul>
           )}
           {trip.packing && (
-            <Packing items={trip.packing} storageKey={`shiori:${trip.title}:packing`} />
+            <Packing items={trip.packing} storageKey={storageKey(trip.title, "packing")} />
           )}
         </div>
         <div>{trip.budget && <Costs trip={trip} budget={trip.budget} />}</div>
@@ -51,33 +62,28 @@ export function InfoView({ trip }: { trip: Trip }) {
 
 type PackingEdits = { added: string[]; removed: string[]; order?: string[] };
 
-function load<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
+const isTexts = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((x) => typeof x === "string");
+const isPackingEdits = (v: unknown): v is PackingEdits =>
+  isObject(v) &&
+  isTexts(v.added) &&
+  isTexts(v.removed) &&
+  (v.order === undefined || isTexts(v.order));
 
 /**
  * 持ち物。旅のデータの一覧を初期値にして、チェック・追加・削除をこの端末にだけ保存する
  * （通信なしでも使える）。保存するのは差分だけなので、データ側の一覧を直しても反映される。
  */
 function Packing({ items, storageKey }: { items: string[]; storageKey: string }) {
-  const [checked, setChecked] = useState<string[]>(() => load(storageKey, []));
-  const [edits, setEdits] = useState<PackingEdits>(() =>
-    load(`${storageKey}:edits`, { added: [], removed: [] }),
+  const [checked, setChecked] = useState<string[]>(() => readJson(storageKey, isTexts) ?? []);
+  const [edits, setEdits] = useState<PackingEdits>(
+    () => readJson(`${storageKey}:edits`, isPackingEdits) ?? { added: [], removed: [] },
   );
   const [draft, setDraft] = useState("");
   const [message, setMessage] = useState("");
 
-  useEffect(() => {
-    localStorage.setItem(storageKey, JSON.stringify(checked));
-  }, [checked, storageKey]);
-  useEffect(() => {
-    localStorage.setItem(`${storageKey}:edits`, JSON.stringify(edits));
-  }, [edits, storageKey]);
+  useEffect(() => writeJson(storageKey, checked), [checked, storageKey]);
+  useEffect(() => writeJson(`${storageKey}:edits`, edits), [edits, storageKey]);
 
   const all = [...items.filter((i) => !edits.removed.includes(i)), ...edits.added];
   const reorder = useReorder(sortByOrder(all, String, edits.order), (order, moved) => {
@@ -151,15 +157,11 @@ function Packing({ items, storageKey }: { items: string[]; storageKey: string })
                   />
                   <span className={`strike ${done ? "is-done text-ink-2" : ""}`}>{item}</span>
                 </label>
-                <button
-                  type="button"
+                <RemoveButton
+                  label={item}
                   onClick={() => remove(item)}
-                  aria-label={`「${item}」を削除`}
-                  title="削除"
-                  className="hit grid size-8 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-mist hover:text-ink print:hidden"
-                >
-                  <X size={16} aria-hidden />
-                </button>
+                  className="shrink-0 print:hidden"
+                />
               </li>
             );
           })}
@@ -171,7 +173,7 @@ function Packing({ items, storageKey }: { items: string[]; storageKey: string })
             add();
           }}
         >
-          <label className="flex min-h-tap min-w-0 flex-1 items-center rounded-md bg-mist px-3 focus-within:outline-2 focus-within:outline-accent">
+          <label className={`${FIELD} flex-1`}>
             <span className="sr-only">追加する持ち物</span>
             <input
               type="text"
@@ -179,14 +181,10 @@ function Packing({ items, storageKey }: { items: string[]; storageKey: string })
               onChange={(event) => setDraft(event.target.value)}
               placeholder="持ち物を追加"
               enterKeyHint="done"
-              className="w-full min-w-0 bg-transparent py-2 outline-none placeholder:text-ink-2"
+              className={FIELD_INPUT}
             />
           </label>
-          <button
-            type="submit"
-            disabled={!draft.trim()}
-            className="inline-flex min-h-tap shrink-0 items-center gap-1 rounded-full bg-ink px-4 text-sm font-bold text-paper disabled:bg-mist disabled:text-ink-2"
-          >
+          <button type="submit" disabled={!draft.trim()} className={`${SUBMIT} shrink-0`}>
             <Plus size={16} aria-hidden />
             追加
           </button>

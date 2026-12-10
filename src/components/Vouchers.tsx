@@ -1,5 +1,6 @@
 import { FileText, Image as ImageIcon, Link2, Paperclip, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { isEditable } from "../lib/sync";
 import {
   VOUCHER_LABEL_MAX,
   VOUCHER_TYPES,
@@ -7,9 +8,8 @@ import {
   type VoucherMeta,
 } from "../lib/voucher-meta";
 import { fileProblem, type Vouchers } from "../lib/vouchers";
-
-const FIELD =
-  "flex min-h-tap min-w-0 items-center rounded-md bg-mist px-3 focus-within:outline-2 focus-within:outline-accent";
+import { FIELD, FIELD_INPUT, SUBMIT } from "./classes";
+import { RemoveButton } from "./Marks";
 
 const isPdf = (meta: VoucherMeta) => meta.kind === "file" && meta.type === "application/pdf";
 
@@ -27,7 +27,7 @@ export function VoucherList({
   vouchers: Vouchers;
 }) {
   const items = vouchers.list.filter((v) => v.booking === booking);
-  const editable = vouchers.mode === "shared" || vouchers.mode === "local";
+  const editable = isEditable(vouchers.mode);
   const [adding, setAdding] = useState(false);
   const [viewing, setViewing] = useState<{ meta: VoucherMeta; url: string } | null>(null);
   const [message, setMessage] = useState("");
@@ -156,15 +156,11 @@ export function VoucherList({
                   </button>
                 )}
                 {editable && (
-                  <button
-                    type="button"
+                  <RemoveButton
+                    label={meta.label}
                     onClick={() => void remove(meta)}
-                    aria-label={`「${meta.label}」を削除`}
-                    title="削除"
-                    className="hit grid size-8 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-mist hover:text-ink"
-                  >
-                    <X size={16} aria-hidden />
-                  </button>
+                    className="shrink-0"
+                  />
                 )}
               </li>
             );
@@ -264,7 +260,7 @@ function AddVoucher({
           maxLength={VOUCHER_LABEL_MAX}
           onChange={(event) => setLabel(event.target.value)}
           placeholder="名前（例: 入場QR、宿泊バウチャー）"
-          className="w-full min-w-0 bg-transparent py-2 outline-none placeholder:text-ink-2"
+          className={FIELD_INPUT}
         />
       </label>
       <div className="flex flex-wrap items-center gap-2">
@@ -311,7 +307,7 @@ function AddVoucher({
             value={url}
             onChange={(event) => setUrl(event.target.value)}
             placeholder="またはリンクを貼る（https://…）"
-            className="w-full min-w-0 bg-transparent py-2 outline-none placeholder:text-ink-2"
+            className={FIELD_INPUT}
           />
         </label>
       )}
@@ -328,11 +324,7 @@ function AddVoucher({
         >
           やめる
         </button>
-        <button
-          type="submit"
-          disabled={busy || (!file && !url.trim())}
-          className="inline-flex min-h-tap items-center gap-1 rounded-full bg-ink px-4 text-sm font-bold text-paper disabled:bg-mist disabled:text-ink-2"
-        >
+        <button type="submit" disabled={busy || (!file && !url.trim())} className={SUBMIT}>
           <Plus size={16} aria-hidden />
           追加
         </button>

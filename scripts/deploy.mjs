@@ -11,10 +11,9 @@
 // Who may open the site is set in the Cloudflare dashboard (Access), not here.
 //
 // Credentials come from CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (or `wrangler login`).
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { ROOT, rel, tripDir } from "./trips.mjs";
+import { ROOT, distDir, rel, run, tripDir } from "./trips.mjs";
 
 // Major version pinned; docs/deploy-cloudflare-drop.md needs 4.102.0 or later.
 const WRANGLER = "wrangler@4";
@@ -47,7 +46,7 @@ const config = {
   // keep them off and leave no second URL open when workers_dev is false.
   preview_urls: false,
   ...(trip.routes ? { routes: trip.routes } : {}),
-  assets: { ...base.assets, directory: join(ROOT, "dist", slug) },
+  assets: { ...base.assets, directory: distDir(slug) },
   vars: { ...base.vars, ...trip.vars },
 };
 
@@ -132,11 +131,6 @@ function parseJsonc(text, label) {
   } catch (error) {
     fail(`${label} を読めない: ${error.message}`);
   }
-}
-
-function run(bin, binArgs) {
-  const r = spawnSync(bin, binArgs, { stdio: "inherit", cwd: ROOT, env: process.env });
-  if (r.status !== 0) process.exit(r.status ?? 1);
 }
 
 function fail(message) {

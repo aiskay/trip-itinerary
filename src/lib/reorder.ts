@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useLayoutEffect,
   useRef,
   useState,
@@ -73,14 +72,6 @@ export function useReorder(
     refocus.current = null;
     rows.current.get(id)?.querySelector<HTMLElement>("[data-reorder-handle]")?.focus();
   }, [order]);
-
-  const row = useCallback(
-    (id: string) => (el: HTMLElement | null) => {
-      if (el) rows.current.set(id, el);
-      else rows.current.delete(id);
-    },
-    [],
-  );
 
   /** Follows one pointer from press to release. `immediate` lifts at once (the handle). */
   const follow = (id: string, event: PointerEvent<HTMLElement>, immediate: boolean) => {
@@ -189,10 +180,12 @@ export function useReorder(
 
   return {
     order,
-    lifted: drag?.id,
     /** Spread on each row element: `<li {...reorder.rowProps(id)}>`. */
     rowProps: (id: string) => ({
-      ref: row(id),
+      ref: (el: HTMLElement | null) => {
+        if (el) rows.current.set(id, el);
+        else rows.current.delete(id);
+      },
       style: style(id),
       "data-lifted": drag?.id === id ? true : undefined,
       onPointerDown: (event: PointerEvent<HTMLElement>) => {

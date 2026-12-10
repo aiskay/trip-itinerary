@@ -5,8 +5,8 @@ import { json, type DurableObjectNamespace, type DurableObjectState } from "./ty
 export { VoucherStore } from "./vouchers";
 
 /*
- * 費用を同行者全員で共有するための Worker。しおりの静的ファイルはそのまま配信し、
- * `/api/costs` だけをここで受ける（wrangler.jsonc の run_worker_first）。
+ * 費用とバウチャー・QR を同行者全員で共有するための Worker。しおりの静的ファイルはそのまま配信し、
+ * `/api/costs` と `/api/vouchers` だけをここで受ける（wrangler.jsonc の run_worker_first）。
  * 一覧は Durable Object 1 つに、旅のデータとの差分（CostEdits）として置く。
  * Durable Object は 1 か所で順に処理するので、続けて編集しても前の編集が消えない
  * （KV は読み出しが最大 60 秒古く、続けて書くと前の編集を上書きした）。
@@ -38,7 +38,12 @@ export class CostStore {
 
   async fetch(request: Request): Promise<Response> {
     if (request.method === "GET") return json(this.edits);
-    const op: unknown = await request.json();
+    let op: unknown;
+    try {
+      op = await request.json();
+    } catch {
+      return json({ error: "json" }, 400);
+    }
     if (!isOp(op)) return json({ error: "op" }, 400);
     // Read and modify with no await in between, so requests cannot interleave here.
     const next = applyOp(this.edits, op);
@@ -50,16 +55,19 @@ export class CostStore {
   }
 }
 
+/** Only the page itself may write: a browser on another site sends its own Origin. */
+function sameOrigin(request: Request, url: URL) {
+  const origin = request.headers.get("origin");
+  return !origin || origin === url.origin;
+}
+
 /**
  * Vouchers and QR codes open doors, so they are served only behind Cloudflare Access.
  * Without a verified sign-in the answer is 403 and the page keeps them on the device instead.
  */
 async function vouchers(request: Request, env: Env, url: URL): Promise<Response> {
   if (!(await signedIn(request, env))) return json({ error: "access" }, 403);
-  if (request.method !== "GET") {
-    const origin = request.headers.get("origin");
-    if (origin && origin !== url.origin) return json({ error: "origin" }, 403);
-  }
+  if (request.method !== "GET" && !sameOrigin(request, url)) return json({ error: "origin" }, 403);
   return env.VOUCHERS.get(env.VOUCHERS.idFromName("vouchers")).fetch(request);
 }
 
@@ -75,17 +83,9 @@ export default {
     if (request.method === "GET") return store.fetch(new Request(url, { method: "GET" }));
     if (request.method !== "POST") return json({ error: "method" }, 405, { allow: "GET, POST" });
 
-    // Only the page itself may write (a browser on another site sends its own Origin).
-    const origin = request.headers.get("origin");
-    if (origin && origin !== url.origin) return json({ error: "origin" }, 403);
-
+    if (!sameOrigin(request, url)) return json({ error: "origin" }, 403);
     const text = await request.text();
     if (text.length > BODY_MAX) return json({ error: "too large" }, 413);
-    try {
-      JSON.parse(text);
-    } catch {
-      return json({ error: "json" }, 400);
-    }
     return store.fetch(new Request(url, { method: "POST", body: text }));
   },
 };

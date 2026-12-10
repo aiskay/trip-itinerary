@@ -2,11 +2,15 @@
 //   trips/examples/  public, in this repository (the sample trip; also the template for a trip repository)
 //   trips/<name>/    a private trip repository cloned here (gitignored), e.g. trips/plans for aiskay/trip-plans
 // Slugs must be unique across all of them, so commands take the slug alone.
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
 export const ROOT = resolve(import.meta.dirname, "..");
 const TRIPS = join(ROOT, "trips");
+
+/** The trip that commands use when no slug is given. */
+export const DEFAULT_TRIP = "sample";
 
 const dirs = (dir) =>
   existsSync(dir)
@@ -38,7 +42,18 @@ export function tripDir(slug) {
   return findTrips().get(slug);
 }
 
+/** Absolute folder a trip is built into: dist/<slug>/, the folder that is dropped or deployed. */
+export function distDir(slug) {
+  return join(ROOT, "dist", slug);
+}
+
 /** Path relative to the repository root, for messages. */
 export function rel(path) {
   return relative(ROOT, path);
+}
+
+/** Runs a command in the repository root. Exits with its status when it fails. */
+export function run(bin, args, env = process.env) {
+  const r = spawnSync(bin, args, { stdio: "inherit", cwd: ROOT, env });
+  if (r.status !== 0) process.exit(r.status ?? 1);
 }

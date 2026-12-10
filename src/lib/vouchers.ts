@@ -1,31 +1,55 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { isVoucherList, VOUCHER_FILE_MAX, VOUCHER_TYPES, type VoucherMeta } from "./voucher-meta";
+import { useCallback, useMemo, useState } from "react";
+import {
+  apiUrl,
+  getJson,
+  readJson,
+  send,
+  storageKey,
+  useSharedRefresh,
+  writeJson,
+  type SyncMode,
+} from "./sync";
+import {
+  isVoucherList,
+  newVoucherBase,
+  VOUCHER_FILE_MAX,
+  VOUCHER_TYPES,
+  type VoucherMeta,
+} from "./voucher-meta";
 
 /*
- * バウチャー・QR の保存先。
+ * バウチャー・QR の保存先（src/lib/sync.ts の SyncMode）。
  * - shared:  Worker が Cloudflare Access のサインインを確かめて答えた。同行者全員で 1 つの一覧。
  *            ファイルは端末にも控えを残すので、あとで通信がなくても出せる。
  * - offline: 共有の一覧を前に読んだが、いまは通信がない。控えだけを表示し、編集はできない。
  * - local:   Worker がない（Drop）か、Access が設定されていない。この端末の中にだけ保存する。
  */
-export type VoucherMode = "loading" | "shared" | "offline" | "local";
 export type LocalReason = "no-worker" | "no-access";
 
 type LocalRecord = { meta: VoucherMeta; blob?: Blob };
+type State = { mode: SyncMode; list: VoucherMeta[]; reason?: LocalReason };
 
 const ENDPOINT = "api/vouchers";
-const api = (path = "") => new URL(`${ENDPOINT}${path}`, document.baseURI);
+
+/** Open databases, by name. Shared by every mount of the bookings screen; a failed open is retried. */
+const databases = new Map<string, Promise<IDBDatabase>>();
 
 function openDb(name: string): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(name, 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore("local"); // id → LocalRecord (device only)
-      request.result.createObjectStore("cache"); // id → Blob (copies of shared files)
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
+  let db = databases.get(name);
+  if (!db) {
+    db = new Promise((resolve, reject) => {
+      const request = indexedDB.open(name, 1);
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore("local"); // id → LocalRecord (device only)
+        request.result.createObjectStore("cache"); // id → Blob (copies of shared files)
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.catch(() => databases.delete(name));
+    databases.set(name, db);
+  }
+  return db;
 }
 
 function run<T>(
@@ -41,15 +65,6 @@ function run<T>(
   });
 }
 
-function readList(key: string): VoucherMeta[] | undefined {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
-    return isVoucherList(value) ? value : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** Downloads in flight, keyed by database and id. Shared by every mount of the bookings screen. */
 const pending = new Map<string, Promise<Blob | undefined>>();
 
@@ -61,9 +76,9 @@ export function fileProblem(file: File): string | undefined {
 }
 
 export function useVouchers(trip: string) {
-  const dbName = `shiori:${trip}:vouchers`;
+  const dbName = storageKey(trip, "vouchers");
   const listKey = `${dbName}:list`;
-  const [mode, setMode] = useState<VoucherMode>("loading");
+  const [mode, setMode] = useState<SyncMode>("loading");
   const [reason, setReason] = useState<LocalReason>("no-worker");
   const [list, setList] = useState<VoucherMeta[]>([]);
   const db = useMemo(() => openDb(dbName), [dbName]);
@@ -94,7 +109,7 @@ export function useVouchers(trip: string) {
               () => undefined,
             ));
           if (have) return have;
-          const response = await fetch(api(`/${id}/file`), { cache: "no-store" });
+          const response = await fetch(apiUrl(`${ENDPOINT}/${id}/file`), { cache: "no-store" });
           if (!response.ok) return undefined;
           const blob = await response.blob();
           if (store) {
@@ -130,59 +145,40 @@ export function useVouchers(trip: string) {
     (shared: VoucherMeta[]) => {
       setMode("shared");
       setList(shared);
-      localStorage.setItem(listKey, JSON.stringify(shared));
+      writeJson(listKey, shared);
       void syncCache(shared).catch(() => undefined);
     },
     [listKey, syncCache],
   );
 
-  useEffect(() => {
-    let current = true;
-    const refresh = async () => {
-      let next: { mode: VoucherMode; list: VoucherMeta[]; reason?: LocalReason; shared?: true };
+  useSharedRefresh(
+    useCallback(async (): Promise<State> => {
       try {
-        const response = await fetch(api(), { cache: "no-store" });
-        const json = response.headers.get("content-type")?.includes("application/json");
-        const value: unknown = json ? await response.json() : undefined;
-        if (response.ok && isVoucherList(value)) {
-          next = { mode: "shared", list: value, shared: true };
-        } else {
-          const denied = response.status === 403 && json;
-          next = {
-            mode: "local",
-            list: await localList(),
-            reason: denied ? "no-access" : "no-worker",
-          };
-        }
+        const { ok, status, isJson, value } = await getJson(ENDPOINT);
+        if (ok && isVoucherList(value)) return { mode: "shared", list: value };
+        const denied = status === 403 && isJson;
+        return {
+          mode: "local",
+          list: await localList(),
+          reason: denied ? "no-access" : "no-worker",
+        };
       } catch {
-        const cached = readList(listKey);
-        next = cached
+        const cached = readJson(listKey, isVoucherList);
+        return cached
           ? { mode: "offline", list: cached }
           : { mode: "local", list: await localList(), reason: "no-worker" };
       }
-      if (!current) return;
-      if (next.shared) return adopt(next.list);
-      setMode(next.mode);
-      setList(next.list);
-      if (next.reason) setReason(next.reason);
-    };
-    void refresh();
-    const onVisible = () => document.visibilityState === "visible" && void refresh();
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("online", refresh);
-    return () => {
-      current = false;
-      document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("online", refresh);
-    };
-  }, [adopt, listKey, localList]);
-
-  const meta = (booking: string, label: string) => ({
-    id: crypto.randomUUID(),
-    booking,
-    label,
-    addedAt: new Date().toISOString(),
-  });
+    }, [listKey, localList]),
+    useCallback(
+      (next: State) => {
+        if (next.mode === "shared") return adopt(next.list);
+        setMode(next.mode);
+        setList(next.list);
+        if (next.reason) setReason(next.reason);
+      },
+      [adopt],
+    ),
+  );
 
   /** Adds a link or a file. Resolves to false when it could not be saved. */
   const add = async (
@@ -194,10 +190,10 @@ export function useVouchers(trip: string) {
       if (mode === "local") {
         const record: LocalRecord =
           "url" in item
-            ? { meta: { ...meta(booking, label), kind: "link", url: item.url } }
+            ? { meta: { ...newVoucherBase(booking, label), kind: "link", url: item.url } }
             : {
                 meta: {
-                  ...meta(booking, label),
+                  ...newVoucherBase(booking, label),
                   kind: "file",
                   name: item.file.name,
                   type: item.file.type,
@@ -210,20 +206,17 @@ export function useVouchers(trip: string) {
         return true;
       }
       if (mode !== "shared") return false;
-      const response =
+      const value =
         "url" in item
-          ? await fetch(api(), {
+          ? await send(ENDPOINT, {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify({ booking, label, url: item.url }),
             })
-          : await fetch(
-              api(
-                `/file?${new URLSearchParams({ booking, label, name: item.file.name }).toString()}`,
-              ),
+          : await send(
+              `${ENDPOINT}/file?${new URLSearchParams({ booking, label, name: item.file.name }).toString()}`,
               { method: "POST", headers: { "content-type": item.file.type }, body: item.file },
             );
-      const value: unknown = response.ok ? await response.json() : undefined;
       if (!isVoucherList(value)) return false;
       adopt(value);
       return true;
@@ -240,8 +233,7 @@ export function useVouchers(trip: string) {
         return true;
       }
       if (mode !== "shared") return false;
-      const response = await fetch(api(`/${id}`), { method: "DELETE" });
-      const value: unknown = response.ok ? await response.json() : undefined;
+      const value = await send(`${ENDPOINT}/${id}`, { method: "DELETE" });
       if (!isVoucherList(value)) return false;
       adopt(value);
       return true;

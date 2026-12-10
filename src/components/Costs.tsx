@@ -1,26 +1,24 @@
-import { Check, Plus, X } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { useState } from "react";
 import { LABEL_MAX } from "../lib/cost-edits";
 import { currencyParts, formatMoney, formatYen, toYen, unitName } from "../lib/money";
 import { sortByOrder, useReorder } from "../lib/reorder";
-import { useCostEdits, type CostMode } from "../lib/shared-costs";
+import { useCostEdits } from "../lib/shared-costs";
+import { isEditable, type SyncMode } from "../lib/sync";
 import { formatYearDate } from "../lib/time";
-import type { Money, Trip } from "../types/trip";
-import { BLOCK_TITLE, TAP_LINK } from "./classes";
-import { Unconfirmed } from "./Marks";
+import type { BudgetItem, Money, Trip } from "../types/trip";
+import { BLOCK_TITLE, FIELD, FIELD_INPUT, SUBMIT, TAP_LINK } from "./classes";
+import { RemoveButton, Unconfirmed } from "./Marks";
 import { ReorderHandle } from "./Reorder";
 
-type Row = { id: string; label: string; cost: Money; note?: string; unconfirmed?: boolean };
+type Row = BudgetItem & { id: string };
 
-const SAVE_NOTE: Record<CostMode, string> = {
+const SAVE_NOTE: Record<SyncMode, string> = {
   loading: "読み込み中。",
   shared: "追加・削除・並び替えは同行者全員に反映される。",
   offline: "通信がないため、最後に読み込んだ一覧を表示。編集は通信が戻ってから。",
   local: "追加・削除・並び替えは、この端末にだけ保存（この公開先では共有できない）。",
 };
-
-const FIELD =
-  "flex min-h-tap min-w-0 items-center rounded-md bg-mist px-3 focus-within:outline-2 focus-within:outline-accent";
 
 /**
  * 費用。旅のデータの費用を初期値にして、追加・削除できる。Worker のある公開先では同行者全員で
@@ -29,7 +27,7 @@ const FIELD =
 export function Costs({ trip, budget }: { trip: Trip; budget: NonNullable<Trip["budget"]> }) {
   const { mode, edits, apply } = useCostEdits(trip.title);
   const [message, setMessage] = useState("");
-  const editable = mode === "shared" || mode === "local";
+  const editable = isEditable(mode);
 
   // Items from the trip data are identified by their label.
   const all: Row[] = [
@@ -143,15 +141,11 @@ export function Costs({ trip, budget }: { trip: Trip; budget: NonNullable<Trip["
                   </td>
                   {editable && (
                     <td className="py-2 text-right print:hidden">
-                      <button
-                        type="button"
+                      <RemoveButton
+                        label={row.label}
                         onClick={() => void remove(row)}
-                        aria-label={`「${row.label}」を削除`}
-                        title="削除"
-                        className="hit ml-auto grid size-8 place-items-center rounded-full text-ink-2 hover:bg-mist hover:text-ink"
-                      >
-                        <X size={16} aria-hidden />
-                      </button>
+                        className="ml-auto"
+                      />
                     </td>
                   )}
                 </tr>
@@ -241,7 +235,7 @@ function AddCost({
           maxLength={LABEL_MAX}
           onChange={(event) => setLabel(event.target.value)}
           placeholder="費用の項目を追加"
-          className="w-full min-w-0 bg-transparent py-2 outline-none placeholder:text-ink-2"
+          className={FIELD_INPUT}
         />
       </label>
       <fieldset>
@@ -282,14 +276,10 @@ function AddCost({
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
             placeholder="金額"
-            className="num w-full min-w-0 bg-transparent py-2 text-right outline-none placeholder:text-ink-2"
+            className={`num ${FIELD_INPUT} text-right`}
           />
         </label>
-        <button
-          type="submit"
-          disabled={!valid || busy}
-          className="inline-flex min-h-tap shrink-0 items-center gap-1 rounded-full bg-ink px-4 text-sm font-bold text-paper disabled:bg-mist disabled:text-ink-2"
-        >
+        <button type="submit" disabled={!valid || busy} className={`${SUBMIT} shrink-0`}>
           <Plus size={16} aria-hidden />
           追加
         </button>

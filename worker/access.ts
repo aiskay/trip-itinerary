@@ -6,6 +6,7 @@
  * その署名をチームの公開鍵で、宛先（AUD）と期限とともに確かめる。
  * https://developers.cloudflare.com/cloudflare-one/identity/authorization-cookie/validating-json/
  */
+import { isObject } from "../src/lib/guards";
 
 export type AccessEnv = {
   /** e.g. "https://<team>.cloudflareaccess.com" */
@@ -18,15 +19,37 @@ export type AccessEnv = {
 
 type Jwk = JsonWebKey & { kid?: string };
 
-let keys: { team: string; at: number; list: Jwk[] } | undefined;
+/** The team's key list, kept for an hour, and the keys imported from it so far. */
+type KeySet = { team: string; at: number; list: Jwk[]; imported: Map<Jwk, Promise<CryptoKey>> };
 
-async function publicKeys(team: string): Promise<Jwk[]> {
-  if (keys && keys.team === team && Date.now() - keys.at < 60 * 60 * 1000) return keys.list;
+let keys: KeySet | undefined;
+
+async function publicKeys(team: string): Promise<KeySet | undefined> {
+  if (keys && keys.team === team && Date.now() - keys.at < 60 * 60 * 1000) return keys;
   const response = await fetch(`${team}/cdn-cgi/access/certs`);
-  if (!response.ok) return [];
+  if (!response.ok) return undefined;
   const body = (await response.json()) as { keys?: Jwk[] };
-  keys = { team, at: Date.now(), list: body.keys ?? [] };
-  return keys.list;
+  keys = { team, at: Date.now(), list: body.keys ?? [], imported: new Map() };
+  return keys;
+}
+
+/** The team's public key with this id. Imported once per key list, not once per request. */
+async function publicKey(team: string, kid: unknown) {
+  const set = await publicKeys(team);
+  const jwk = set?.list.find((k) => k.kid === kid);
+  if (!set || !jwk) return undefined;
+  let key = set.imported.get(jwk);
+  if (!key) {
+    key = crypto.subtle.importKey(
+      "jwk",
+      jwk,
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"],
+    );
+    set.imported.set(jwk, key);
+  }
+  return key;
 }
 
 function base64url(text: string): Uint8Array<ArrayBuffer> {
@@ -38,9 +61,7 @@ function base64url(text: string): Uint8Array<ArrayBuffer> {
 function decode(part: string): Record<string, unknown> | undefined {
   try {
     const value: unknown = JSON.parse(new TextDecoder().decode(base64url(part)));
-    return typeof value === "object" && value !== null
-      ? (value as Record<string, unknown>)
-      : undefined;
+    return isObject(value) ? value : undefined;
   } catch {
     return undefined;
   }
@@ -60,15 +81,8 @@ async function verify(token: string, team: string, aud: string): Promise<boolean
   if (typeof payload.nbf === "number" && payload.nbf > now + 60) return false;
   if (payload.iss !== team) return false;
 
-  const jwk = (await publicKeys(team)).find((k) => k.kid === header.kid);
-  if (!jwk) return false;
-  const key = await crypto.subtle.importKey(
-    "jwk",
-    jwk,
-    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-    false,
-    ["verify"],
-  );
+  const key = await publicKey(team, header.kid);
+  if (!key) return false;
   return crypto.subtle.verify(
     "RSASSA-PKCS1-v1_5",
     key,

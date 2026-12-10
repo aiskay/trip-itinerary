@@ -7,7 +7,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { View } from "../lib/route";
+import { routeHref, type View } from "../lib/route";
 
 const ITEMS: { view: View; label: string; icon: LucideIcon }[] = [
   // 旅程・地図・予約・ガイド・情報。スマートフォンでは 5 つを並べるため、アイコンの下に文字を置く。
@@ -26,7 +26,7 @@ type Props = {
 };
 
 /**
- * 主要な 4 画面の切り替え。画面の切り替えなのでボタンではなくリンク（戻るボタンで戻れる）。
+ * 5 つの画面の切り替え。画面の切り替えなのでボタンではなくリンク（戻るボタンで戻れる）。
  * 2 つの形は表示幅で出し分ける（隠れた方は display: none なので読み上げにも出ない）。
  * 浮いた帯は、下へ読み進めると画面の下に隠れ、上へ戻すと出る（フォーカスが入ったときも出る）。
  */
@@ -55,7 +55,7 @@ export function ViewNav({ current, planHref, variant }: Props) {
         )}
         {ITEMS.map(({ view, label, icon: Icon }) => {
           const active = view === current;
-          const href = view === "plan" ? planHref : `#${view}`;
+          const href = view === "plan" ? planHref : routeHref({ view });
           return (
             <li key={view}>
               <a

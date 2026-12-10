@@ -1,20 +1,10 @@
-import {
-  Map as MapLibre,
-  NavigationControl,
-  setWorkerUrl,
-  type LngLatBoundsLike,
-} from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import type { LngLatBoundsLike } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { boundsOf } from "../../lib/geo";
 import { useMedia } from "../../lib/media";
 import type { LngLat } from "../../types/trip";
-import "./map.css";
-import { LOCALE, supportsWebGL } from "./shared";
-import { baseStyle } from "./style";
-
-setWorkerUrl(workerUrl);
+import { MapFrame } from "./MapFrame";
+import { createBaseMap, supportsWebGL, themeColors } from "./shared";
 
 /** A point on a guide's map: a numbered sight, or a named place on the way (入口, バス乗り場). */
 export type GuidePoint = { coords: LngLat; number?: number; label: string };
@@ -54,35 +44,19 @@ function ThemedGuideMap({
   useEffect(() => {
     if (!container.current || !webgl) return;
     const bounds = boundsOf(focus);
-    const map = new MapLibre({
-      container: container.current,
-      style: baseStyle(dark),
-      bounds: bounds as LngLatBoundsLike | undefined,
-      fitBoundsOptions: { padding: { top: 40, bottom: 72, left: 88, right: 88 }, maxZoom: 17 },
-      attributionControl: { compact: true },
-      locale: LOCALE,
-      maxZoom: 18,
-      dragRotate: false,
-      pitchWithRotate: false,
-      touchPitch: false,
-      // A page-scrolling finger should scroll the page, not pan the map.
-      cooperativeGestures: true,
-      localIdeographFontFamily: "'IBM Plex Sans JP', 'Hiragino Sans', 'Noto Sans JP', sans-serif",
-    });
-    map.touchZoomRotate.disableRotation();
-    map.keyboard.disableRotation();
-    map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-    map.on("error", (event) => {
-      if (!navigator.onLine || /fetch|network/i.test(String(event.error?.message))) {
-        setOffline(true);
-      }
-    });
+    const map = createBaseMap(
+      {
+        dark,
+        container: container.current,
+        bounds: bounds as LngLatBoundsLike | undefined,
+        fitBoundsOptions: { padding: { top: 40, bottom: 72, left: 88, right: 88 }, maxZoom: 17 },
+        // A page-scrolling finger should scroll the page, not pan the map.
+        cooperativeGestures: true,
+      },
+      () => setOffline(true),
+    );
     map.on("load", () => {
-      const style = getComputedStyle(document.documentElement);
-      const ink = style.getPropertyValue("--color-ink").trim() || "#24262b";
-      const paper = style.getPropertyValue("--color-paper").trim() || "#ffffff";
-      const accent = style.getPropertyValue("--trip-accent").trim() || ink;
-      const onAccent = style.getPropertyValue("--trip-on-accent").trim() || paper;
+      const { ink, paper, accent, onAccent } = themeColors();
 
       // Ids are prefixed: the base style already has layers named "path" and so on.
       map.addSource("guide-path", {
@@ -162,24 +136,15 @@ function ThemedGuideMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (!webgl) {
-    return (
-      <div
-        className={`grid place-items-center bg-mist p-6 text-center text-ink-2 ${className ?? ""}`}
-      >
-        この端末は地図の表示に非対応。番号は見どころの一覧と回り方を参照。
-      </div>
-    );
-  }
-
   return (
-    <div className={`relative overflow-hidden bg-mist ${className ?? ""}`}>
-      <div ref={container} role="region" aria-label={label} className="size-full" />
-      {offline && (
-        <p className="absolute inset-x-3 bottom-3 z-[2] rounded-md bg-night px-4 py-3 text-sm text-on-night shadow-float">
-          オフラインのため背景の地図は非表示。道筋と地点のみ表示。
-        </p>
-      )}
-    </div>
+    <MapFrame
+      mapRef={container}
+      webgl={webgl}
+      label={label}
+      unsupported="この端末は地図の表示に非対応。番号は見どころの一覧と回り方を参照。"
+      offline={offline}
+      offlineNote="オフラインのため背景の地図は非表示。道筋と地点のみ表示。"
+      className={`overflow-hidden ${className ?? ""}`}
+    />
   );
 }

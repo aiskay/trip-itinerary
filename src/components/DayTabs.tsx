@@ -7,7 +7,7 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from "react";
-import { useMedia } from "../lib/media";
+import { prefersReducedMotion, useMedia } from "../lib/media";
 import { stampColors } from "../lib/stamps";
 import { formatDate, shortDate } from "../lib/time";
 import type { Country, Day } from "../types/trip";
@@ -304,8 +304,4 @@ function useScrolledPast(
     return () => observer.disconnect();
   }, [ref, cover, enabled]);
   return past;
-}
-
-function prefersReducedMotion() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }

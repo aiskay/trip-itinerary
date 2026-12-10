@@ -25,7 +25,7 @@ const LIGHT = {
   halo: "#ffffff",
 };
 
-/** The same roles at night: land a step above the page (paper #111a2b), water below it. */
+/** The same roles at night: land a step above the page (ground #101419), water below it. */
 const DARK: typeof LIGHT = {
   land: "#18223a",
   water: "#0c1626",

@@ -77,7 +77,7 @@
 
 - [ ] `prefers-reduced-motion` を尊重する。
 - [ ] アニメーションは `transform` と `opacity` だけ。`transition: all` を書かない。
-- [ ] 自動で動くのは、意味のある 1 か所だけ。
+- [ ] 自動で動くのは、スタンプ・表紙・「いま」の点の 3 つだけ（[design-system.md](design-system.md) の「動き」）。動き続けるものを作らない。
 
 ## 速さ
 

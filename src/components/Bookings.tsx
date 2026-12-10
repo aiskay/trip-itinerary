@@ -9,7 +9,7 @@ import {
   UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { daysBetween, elapsedMinutes, formatDate, formatDuration } from "../lib/time";
 import type { Flight, FlightEnd, Reservation, Stay, Trip } from "../types/trip";
 import { BLOCK_TITLE, VIEW_SECTION, VIEW_TITLE } from "./classes";
@@ -93,6 +93,45 @@ export function Bookings({ trip, focus }: { trip: Trip; focus?: string }) {
 }
 
 /**
+ * One booking. Its id is where "予約詳細" in the timeline lands (#bookings/<id>), and it is never
+ * split across printed pages. With an icon, the icon sits in a round badge left of the contents.
+ */
+function BookingCard({
+  id,
+  icon: Icon,
+  className = "",
+  children,
+}: {
+  id: string;
+  icon?: LucideIcon;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <li
+      id={`booking-${id}`}
+      tabIndex={-1}
+      data-print="keep"
+      className={`rounded-lg bg-paper focus:outline-accent ${Icon ? "flex gap-3 p-4" : ""} ${className}`}
+    >
+      {Icon ? (
+        <>
+          <span
+            aria-hidden
+            className="grid size-8 shrink-0 place-items-center rounded-full bg-mist text-ink-2 print:hidden"
+          >
+            <Icon size={16} />
+          </span>
+          <div className="min-w-0 flex-1">{children}</div>
+        </>
+      ) : (
+        children
+      )}
+    </li>
+  );
+}
+
+/**
  * 予約票。搭乗券に似せた形が意味を持つ唯一の場所なので、ここだけ地の色で囲う。
  * 一覧で何枚も見比べるので、空港コードと時刻を 1 行にまとめて低く保つ。
  */
@@ -108,12 +147,7 @@ function FlightTicket({
   const minutes = elapsedMinutes(flight.from, flight.to);
   const dayShift = daysBetween(flight.from.date, flight.to.date);
   return (
-    <li
-      id={`booking-${flight.id}`}
-      tabIndex={-1}
-      data-print="keep"
-      className="scroll-mt-24 overflow-hidden rounded-lg bg-paper focus:outline-accent"
-    >
+    <BookingCard id={flight.id} className="overflow-hidden">
       <p className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 pt-3">
         <span className="num font-bold">{formatDate(flight.from.date)}</span>
         <span className="text-sm text-ink-2">
@@ -141,7 +175,7 @@ function FlightTicket({
       <div className="px-4 pb-3 empty:hidden">
         <VoucherList booking={flight.id} name={`${flight.number}便`} vouchers={vouchers} />
       </div>
-    </li>
+    </BookingCard>
   );
 }
 
@@ -203,54 +237,41 @@ function End({
 function StayRow({ stay, vouchers }: { stay: Stay; vouchers: Vouchers }) {
   const nights = daysBetween(stay.checkIn.date, stay.checkOut.date);
   return (
-    <li
-      id={`booking-${stay.id}`}
-      tabIndex={-1}
-      data-print="keep"
-      className="flex scroll-mt-24 gap-3 rounded-lg bg-paper p-4 focus:outline-accent"
-    >
-      <span
-        aria-hidden
-        className="grid size-8 shrink-0 place-items-center rounded-full bg-mist text-ink-2 print:hidden"
-      >
-        <BedDouble size={16} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <h4 className="text-lg font-bold">{stay.name}</h4>
-            <p className="flex flex-wrap items-center gap-x-3 text-sm text-ink-2">
-              <span>{stay.area}</span>
-              <span className="num font-bold text-ink">{nights}泊</span>
-            </p>
-          </div>
-          <MapLink query={stay.mapQuery} name={stay.name} icon />
-        </div>
-        <dl className="mt-2 grid grid-cols-2 gap-2">
-          <div className="rounded-md bg-mist px-3 py-1">
-            <dt className="text-xs text-ink-2">チェックイン</dt>
-            <dd className="num text-sm font-bold">
-              {formatDate(stay.checkIn.date)}
-              {stay.checkIn.time && <span className="block">{stay.checkIn.time}</span>}
-            </dd>
-          </div>
-          <div className="rounded-md bg-mist px-3 py-1">
-            <dt className="text-xs text-ink-2">チェックアウト</dt>
-            <dd className="num text-sm font-bold">
-              {formatDate(stay.checkOut.date)}
-              {stay.checkOut.time && <span className="block">{stay.checkOut.time}</span>}
-            </dd>
-          </div>
-        </dl>
-        {stay.note && <p className="mt-2">{stay.note}</p>}
-        {stay.unconfirmed && (
-          <p className="mt-2">
-            <Unconfirmed />
+    <BookingCard id={stay.id} icon={BedDouble}>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <h4 className="text-lg font-bold">{stay.name}</h4>
+          <p className="flex flex-wrap items-center gap-x-3 text-sm text-ink-2">
+            <span>{stay.area}</span>
+            <span className="num font-bold text-ink">{nights}泊</span>
           </p>
-        )}
-        <VoucherList booking={stay.id} name={stay.name} vouchers={vouchers} />
+        </div>
+        <MapLink query={stay.mapQuery} name={stay.name} />
       </div>
-    </li>
+      <dl className="mt-2 grid grid-cols-2 gap-2">
+        {(
+          [
+            ["チェックイン", stay.checkIn],
+            ["チェックアウト", stay.checkOut],
+          ] as const
+        ).map(([term, at]) => (
+          <div key={term} className="rounded-md bg-mist px-3 py-1">
+            <dt className="text-xs text-ink-2">{term}</dt>
+            <dd className="num text-sm font-bold">
+              {formatDate(at.date)}
+              {at.time && <span className="block">{at.time}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {stay.note && <p className="mt-2">{stay.note}</p>}
+      {stay.unconfirmed && (
+        <p className="mt-2">
+          <Unconfirmed />
+        </p>
+      )}
+      <VoucherList booking={stay.id} name={stay.name} vouchers={vouchers} />
+    </BookingCard>
   );
 }
 
@@ -269,44 +290,30 @@ function ReservationRow({
   reservation: Reservation;
   vouchers: Vouchers;
 }) {
-  const Icon = RESERVATION_ICONS[r.kind];
   return (
-    <li
-      id={`booking-${r.id}`}
-      tabIndex={-1}
-      data-print="keep"
-      className="flex scroll-mt-24 gap-3 rounded-lg bg-paper p-4 focus:outline-accent"
-    >
-      <span
-        aria-hidden
-        className="grid size-8 shrink-0 place-items-center rounded-full bg-mist text-ink-2 print:hidden"
-      >
-        <Icon size={16} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <h4 className="text-lg font-bold">{r.name}</h4>
-        <p className="flex flex-wrap items-center gap-x-3 text-sm text-ink-2">
-          <span>{r.area}</span>
-          <span className="num font-bold text-ink">
-            {formatDate(r.date)}
-            {r.time && <span className="ml-2">{r.time}</span>}
-          </span>
+    <BookingCard id={r.id} icon={RESERVATION_ICONS[r.kind]}>
+      <h4 className="text-lg font-bold">{r.name}</h4>
+      <p className="flex flex-wrap items-center gap-x-3 text-sm text-ink-2">
+        <span>{r.area}</span>
+        <span className="num font-bold text-ink">
+          {formatDate(r.date)}
+          {r.time && <span className="ml-2">{r.time}</span>}
+        </span>
+      </p>
+      {r.howToBook && (
+        <div className="mt-2 rounded-md bg-mist px-3 py-2">
+          <p className="text-xs text-ink-2">予約の方法</p>
+          <p className="text-sm">{r.howToBook}</p>
+        </div>
+      )}
+      {r.note && <p className="mt-2">{r.note}</p>}
+      {(r.unconfirmed || r.website) && (
+        <p className="mt-2 flex flex-wrap items-center gap-2">
+          {r.unconfirmed && <Unconfirmed />}
+          {r.website && <SiteLink href={r.website} name={r.name} />}
         </p>
-        {r.howToBook && (
-          <div className="mt-2 rounded-md bg-mist px-3 py-2">
-            <p className="text-xs text-ink-2">予約の方法</p>
-            <p className="text-sm">{r.howToBook}</p>
-          </div>
-        )}
-        {r.note && <p className="mt-2">{r.note}</p>}
-        {(r.unconfirmed || r.website) && (
-          <p className="mt-2 flex flex-wrap items-center gap-2">
-            {r.unconfirmed && <Unconfirmed />}
-            {r.website && <SiteLink href={r.website} name={r.name} />}
-          </p>
-        )}
-        <VoucherList booking={r.id} name={r.name} vouchers={vouchers} />
-      </div>
-    </li>
+      )}
+      <VoucherList booking={r.id} name={r.name} vouchers={vouchers} />
+    </BookingCard>
   );
 }

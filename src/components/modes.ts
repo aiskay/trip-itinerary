@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import type { TransportMode } from "../types/trip";
 
-/** Icon and Japanese name of each way of moving. Shared by the timeline and the map legend. */
+/** Icon and Japanese name of each way of moving, for the timeline's legs. */
 export const MODES: Record<TransportMode, { icon: LucideIcon; name: string }> = {
   walk: { icon: Footprints, name: "徒歩" },
   taxi: { icon: CarTaxiFront, name: "タクシー" },

@@ -1,4 +1,5 @@
 import type { Money } from "../types/trip";
+import { isObject } from "./guards";
 
 /*
  * 費用の追加・削除・並び替え。旅のデータの費用を初期値にして、差分（足した項目、消した項目の id、
@@ -20,7 +21,6 @@ export const LABEL_MAX = 60;
 const ITEMS_MAX = 200;
 const ORDER_MAX = 400;
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const isId = (v: unknown): v is string =>
   typeof v === "string" && v.length > 0 && v.length <= LABEL_MAX;
 const isIds = (v: unknown, max: number): v is string[] =>

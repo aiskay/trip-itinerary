@@ -1,4 +1,5 @@
 import type { Day, LngLat, MapArea, Stop, TransportMode, Trip } from "../types/trip";
+import { flightEndOf, stayOf } from "./stop";
 
 /**
  * Turns the itinerary into what the map draws: one point per distinct place and one leg
@@ -59,23 +60,16 @@ function position(
     return { coords, kind: "sight", name, short: name };
   }
   if (stop.at) return { coords: stop.at, kind: "stop", name: stop.title, short: stop.title };
-  if (stop.stay) {
-    const stay = trip.stays.find((s) => s.id === stop.stay);
-    if (stay?.coords) {
-      return { coords: stay.coords, kind: "stay", name: stay.name, short: stay.name };
-    }
+  const stay = stayOf(trip, stop);
+  if (stay?.coords) {
+    return { coords: stay.coords, kind: "stay", name: stay.name, short: stay.name };
   }
-  if (stop.flight) {
-    const flight = trip.flights.find((f) => f.id === stop.flight);
-    if (!flight) return undefined;
-    // A flight stop is its arrival when the time matches, otherwise its departure.
-    const end = stop.time === flight.to.time ? flight.to : flight.from;
-    const coords = trip.airports?.[end.code];
-    if (coords) {
-      // The map names an airport by its city: "ラパス（エル・アルト）" → "ラパス".
-      const city = end.airport.replace(/（.*）$/, "");
-      return { coords, kind: "airport", name: `${end.code} ${end.airport}`, short: city };
-    }
+  const end = flightEndOf(trip, stop);
+  const coords = end && trip.airports?.[end.code];
+  if (end && coords) {
+    // The map names an airport by its city: "ラパス（エル・アルト）" → "ラパス".
+    const city = end.airport.replace(/（.*）$/, "");
+    return { coords, kind: "airport", name: `${end.code} ${end.airport}`, short: city };
   }
   return undefined;
 }
@@ -230,7 +224,10 @@ export type MapGroup = {
   members: MapPoint[];
 };
 
-export type GroupedLeg = { days: number[]; mode: LegMode; path: LngLat[] };
+/** How a leg is drawn: flights dashed, walks dotted, everything else as a solid line. */
+export type LegLine = "air" | "foot" | "ground";
+
+export type GroupedLeg = { days: number[]; mode: LegMode; line: LegLine; path: LngLat[] };
 
 /** Web Mercator pixel position at the zoom (MapLibre's 512px tiles). */
 function pixel([lng, lat]: LngLat, zoom: number) {
@@ -270,7 +267,7 @@ export function groupPoints(
       id: point.id,
       coords: point.coords,
       kind: point.kind,
-      label: point.kind === "airport" ? point.short : point.name,
+      label: point.short,
       members: [point],
       at,
     });
@@ -306,7 +303,7 @@ const modeRank = (mode: LegMode) => {
   return i < 0 ? MODE_RANK.length : i;
 };
 
-const MODE_CLASS = (mode: LegMode) =>
+const legLine = (mode: LegMode): LegLine =>
   mode === "flight" ? "air" : mode === "walk" || mode === "unknown" ? "foot" : "ground";
 
 /** Legs between groups: legs inside one group vanish, legs joining the same two groups merge. */
@@ -318,7 +315,8 @@ export function groupLegs(legs: MapLeg[], groups: MapGroup[]): GroupedLeg[] {
     const a = groupOf.get(leg.from);
     const b = groupOf.get(leg.to);
     if (!a || !b || a === b) continue;
-    const k = [[a.id, b.id].sort().join("-"), MODE_CLASS(leg.mode)].join(":");
+    const line = legLine(leg.mode);
+    const k = [[a.id, b.id].sort().join("-"), line].join(":");
     const known = merged.get(k);
     if (known) {
       known.days = [...new Set([...known.days, ...leg.days])];
@@ -328,6 +326,7 @@ export function groupLegs(legs: MapLeg[], groups: MapGroup[]): GroupedLeg[] {
     merged.set(k, {
       days: [...leg.days],
       mode: leg.mode,
+      line,
       path: leg.mode === "flight" ? greatCircle(a.coords, b.coords) : [a.coords, b.coords],
     });
   }

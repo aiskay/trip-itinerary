@@ -5,11 +5,11 @@ import { imagetools } from "vite-imagetools";
 import { defineConfig, lazyPlugins } from "vite-plus";
 import { woff2Only } from "./plugins/fonts.ts";
 import { offline } from "./plugins/offline.ts";
-import { tripDir as findTripDir } from "./scripts/trips.mjs";
+import { DEFAULT_TRIP, distDir, rel, tripDir as findTripDir } from "./scripts/trips.mjs";
 
 // Which trip to build: set by scripts/trip.mjs (`vp run dev <slug>`). Defaults to the sample.
 // The folder is trips/<repo>/<slug>/ (scripts/trips.mjs).
-const trip = process.env.TRIP ?? "sample";
+const trip = process.env.TRIP ?? DEFAULT_TRIP;
 const tripDir = findTripDir(trip);
 if (!tripDir) {
   throw new Error(`trips/<repo>/${trip}/trip.ts not found`);
@@ -22,7 +22,7 @@ export default defineConfig({
     alias: { "@trip": tripDir, "@shiori": resolve(import.meta.dirname, "src") },
   },
   build: {
-    outDir: `dist/${trip}`,
+    outDir: rel(distDir(trip)),
     emptyOutDir: true,
     // The map chunk (MapLibre, about 1.1 MB) loads only when a map is shown.
     chunkSizeWarningLimit: 1200,
