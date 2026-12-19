@@ -63,6 +63,12 @@ export type Place = Checkable & {
   coords?: LngLat;
 };
 
+/**
+ * A note in the data: one short paragraph, or points with one fact each. Use points when a note
+ * holds several facts (a fallback, a fare, a warning), so they can be scanned on a phone.
+ */
+export type NoteText = string | string[];
+
 /** HH:MM, 24-hour, in the stop's own time zone. */
 export type ClockTime = `${number}:${number}`;
 
@@ -73,7 +79,7 @@ export type Stop = Checkable & {
   timeZone?: string;
   title: string;
   place?: Place;
-  note?: string;
+  note?: NoteText;
   /** Id of a `Flight` this stop belongs to. Links to the bookings view. */
   flight?: string;
   /** Id of a `Stay`. Links to the bookings view. */
@@ -106,7 +112,7 @@ export type Move = Checkable & {
   duration?: number;
   /** What to look for, e.g. "ペルー鉄道 オリャンタイタンボ駅から". */
   label?: string;
-  note?: string;
+  note?: NoteText;
 };
 
 export type Entry = Stop | Move;
@@ -169,7 +175,7 @@ export type Flight = Checkable & {
   number: string;
   from: FlightEnd;
   to: FlightEnd;
-  note?: string;
+  note?: NoteText;
 };
 
 export type Stay = Checkable & {
@@ -179,7 +185,7 @@ export type Stay = Checkable & {
   mapQuery: string;
   checkIn: { date: string; time?: ClockTime };
   checkOut: { date: string; time?: ClockTime };
-  note?: string;
+  note?: NoteText;
   /** Approximate is fine for a sample; for a real trip use the booking's address. */
   coords?: LngLat;
 };
@@ -201,7 +207,7 @@ export type Reservation = Checkable & {
   howToBook?: string;
   /** The official site where it is booked. */
   website?: string;
-  note?: string;
+  note?: NoteText;
 };
 
 export type BudgetItem = Checkable & {
@@ -284,11 +290,57 @@ export type Guide = Checkable & {
   sources: Source[];
 };
 
+/** Small pictures for the info notes and their rows. */
+export type NoteIcon =
+  | "info"
+  | "bus"
+  | "train"
+  | "weather"
+  | "rain"
+  | "snow"
+  | "cloud"
+  | "sun"
+  | "status";
+
+/** One stop of a way to get somewhere: a time and a place, then how to ride on to the next stop. */
+export type RouteStep = {
+  /** HH:MM, or a rough time such as "18:30ごろ". */
+  time: string;
+  place: string;
+  /** How to go on to the next step, e.g. "10:15発 空港線 快速". Leave it out on the last step. */
+  ride?: string;
+};
+
+/** One way to get somewhere, drawn as times on a line. Several of them make a comparison. */
+export type NoteRoute = {
+  /** The status in words, never color alone: "第一候補", "雨のとき", "おすすめしない". */
+  label: string;
+  /** "main" stresses it in the trip color, "risky" in the caution color. Plain when left out. */
+  tone?: "main" | "risky";
+  /** What it is, e.g. "高速バス", "在来線と特急". */
+  title: string;
+  steps: RouteStep[];
+  note?: string;
+};
+
+/**
+ * A block on the info view. Put facts that line up in `rows`, `routes` or `items`, and keep `body`
+ * to one or two short sentences, so nothing turns into a long paragraph.
+ */
 export type Note = {
   title: string;
-  body: string;
+  icon?: NoteIcon;
+  body?: string;
+  /** Label and value pairs, e.g. a day and its weather, a bus and its times. */
+  rows?: { term: string; value: string; sub?: string; icon?: NoteIcon }[];
+  /** Ways to get somewhere, compared. Ordered by departure. */
+  routes?: NoteRoute[];
+  /** Short points, one fact each. */
+  items?: string[];
   href?: string;
   linkLabel?: string;
+  /** More links, shown after `href`. */
+  links?: { href: string; label: string }[];
 };
 
 export type Trip = {

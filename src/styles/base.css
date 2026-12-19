@@ -805,7 +805,7 @@
     font-size: 14px;
     box-shadow: 0 0 0 4px var(--color-ground);
   }
-  .tl-move p {
+  .move-body {
     padding-top: 4px;
   }
   .dur {
@@ -821,6 +821,13 @@
     display: block;
     margin-top: 2px;
     font-size: 12px;
+  }
+  .points.move-note {
+    gap: 2px;
+  }
+  .points.move-note li::before {
+    width: 4px;
+    height: 4px;
   }
 
   /* いま */
@@ -917,7 +924,7 @@
     height: 6px;
     margin-top: 0.75em;
     border-radius: 999px;
-    background: var(--cat-c1);
+    background: var(--cat-c1, var(--color-accent));
   }
   .rows {
     margin-top: 12px;
@@ -1321,8 +1328,10 @@
       color: var(--color-ground);
     }
   }
-  .note-card {
+  /* 情報のメモ: 絵と見出しを横に並べ、中身はカードの幅いっぱいに使う */
+  .note-head {
     display: flex;
+    align-items: center;
     gap: 12px;
   }
   .note-card h3 {
@@ -1330,9 +1339,149 @@
     font-weight: 700;
     line-height: 1.45;
   }
-  .note-card p {
-    margin-top: 4px;
+  .note-lead {
+    margin-top: 12px;
     font-size: 14px;
+  }
+  .note-card .points {
+    margin-top: 12px;
+    font-size: 14px;
+  }
+  .note-rows dd {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .note-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .note-value-icon {
+    flex: none;
+    color: var(--color-accent);
+    font-size: 18px;
+  }
+  .note-links {
+    display: flex;
+    flex-direction: column;
+    margin-top: 8px;
+  }
+
+  /* 乗り継ぎの図: 時刻、線の上の点、場所。点のあいだの線に、次の乗り物を書く */
+  .routes {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .route {
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--color-mist);
+  }
+  .route.is-main {
+    background: var(--color-accent-wash);
+  }
+  .route.is-risky {
+    background: var(--color-caution-wash);
+  }
+  .route-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+  .route-tag {
+    padding: 0 8px;
+    border-radius: 6px;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 24px;
+  }
+  .route.is-main .route-tag {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+  .route.is-risky .route-tag {
+    background: var(--color-caution);
+    color: var(--color-caution-wash);
+  }
+  .route-title {
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .route-steps {
+    display: grid;
+    grid-template-columns: max-content 12px 1fr;
+    column-gap: 8px;
+    margin-top: 8px;
+  }
+  .route-steps li {
+    display: contents;
+  }
+  .route-time {
+    grid-column: 1;
+    font: 700 15px/24px var(--font-num);
+    text-align: right;
+  }
+  .route-dot {
+    position: relative;
+    grid-column: 2;
+  }
+  .has-ride .route-dot {
+    grid-row: span 2;
+  }
+  .route-dot::before {
+    content: "";
+    position: absolute;
+    top: 7px;
+    left: 1px;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--color-accent);
+    border-radius: 999px;
+    background: var(--color-paper);
+  }
+  .route-dot::after {
+    content: "";
+    position: absolute;
+    top: 17px;
+    bottom: -7px;
+    left: 5px;
+    width: 2px;
+    background: var(--color-accent);
+  }
+  .is-last .route-dot::after {
+    content: none;
+  }
+  .route.is-risky .route-dot::before {
+    border-color: var(--color-caution);
+  }
+  .route.is-risky .route-dot::after {
+    background: var(--color-caution);
+  }
+  .route-place {
+    grid-column: 3;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 24px;
+  }
+  .route-ride {
+    grid-column: 3;
+    padding-bottom: 8px;
+    color: var(--color-ink-2);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .route-steps li:not(.has-ride, .is-last) .route-place {
+    padding-bottom: 8px;
+  }
+  .route-note {
+    margin-top: 8px;
+    font-size: 13px;
   }
 
   /* ---------- 地図とシート ---------- */

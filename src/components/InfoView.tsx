@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Info, Luggage, Plus } from "lucide-react";
+import { Check, Luggage, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { isObject } from "../lib/guards";
 import { sortByOrder, useReorder } from "../lib/reorder";
@@ -8,7 +8,8 @@ import { FIELD, FIELD_INPUT, SUBMIT, TAP_LINK, VIEW_WIDE } from "./classes";
 import { Costs } from "./Costs";
 import { RemoveButton } from "./Marks";
 import { ReorderHandle } from "./Reorder";
-import { SectionHead, Tile } from "./Tile";
+import { SectionHead } from "./Tile";
+import { InfoNote } from "./InfoNote";
 import { Note } from "./Note";
 
 /** 情報: メモ、持ち物、費用。PC では 2 列に分ける。写真の出典は各写真のそばに出す。 */
@@ -24,27 +25,7 @@ export function InfoView({ trip }: { trip: Trip }) {
           {trip.notes && trip.notes.length > 0 && (
             <ul className="mt-4 grid gap-3">
               {trip.notes.map((note) => (
-                <li key={note.title} className="card note-card">
-                  <Tile icon={Info} />
-                  <div>
-                    <h3>{note.title}</h3>
-                    <p>{note.body}</p>
-                    {note.href && (
-                      <p>
-                        <a
-                          href={note.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          data-print-url={note.href}
-                          className="more hit"
-                        >
-                          {note.linkLabel ?? note.href}
-                          <ChevronRight size="1em" aria-hidden />
-                        </a>
-                      </p>
-                    )}
-                  </div>
-                </li>
+                <InfoNote key={note.title} note={note} />
               ))}
             </ul>
           )}

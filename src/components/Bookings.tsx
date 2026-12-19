@@ -7,6 +7,7 @@ import { MapLink, SiteLink, Unconfirmed } from "./Marks";
 import { useVouchers, voucherNote, type Vouchers } from "../lib/vouchers";
 import { VIEW } from "./classes";
 import { Note } from "./Note";
+import { NoteText } from "./NoteText";
 import { SectionHead, Tile } from "./Tile";
 import { VoucherList } from "./Vouchers";
 
@@ -156,7 +157,7 @@ function FlightTicket({
           site={sites[flight.to.code]}
         />
       </div>
-      {flight.note && <p className="card-text text-sm">{flight.note}</p>}
+      {flight.note && <NoteText note={flight.note} className="card-text text-sm" />}
       {flight.unconfirmed && (
         <p className="mt-3">
           <Unconfirmed />
@@ -247,7 +248,7 @@ function StayRow({ stay, vouchers }: { stay: Stay; vouchers: Vouchers }) {
           </div>
         ))}
       </dl>
-      {stay.note && <p className="card-text text-sm">{stay.note}</p>}
+      {stay.note && <NoteText note={stay.note} className="card-text text-sm" />}
       {stay.unconfirmed && (
         <p className="mt-3">
           <Unconfirmed />
@@ -290,7 +291,7 @@ function ReservationRow({
           <p className="text-sm">{r.howToBook}</p>
         </div>
       )}
-      {r.note && <p className="card-text text-sm">{r.note}</p>}
+      {r.note && <NoteText note={r.note} className="card-text text-sm" />}
       {(r.unconfirmed || r.website) && (
         <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
           {r.website && <SiteLink href={r.website} name={r.name} />}

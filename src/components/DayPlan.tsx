@@ -22,6 +22,7 @@ import { MapLink, SiteLink, Unconfirmed, UnconfirmedNote } from "./Marks";
 import { MODES } from "./modes";
 import { Photo, PhotoCredit } from "./Photo";
 import { EM } from "./kinds";
+import { NoteText } from "./NoteText";
 import { Tile } from "./Tile";
 
 type Props = {
@@ -275,7 +276,7 @@ function StopRow({
             </div>
           </dl>
         )}
-        {stop.note && <p className="card-text">{stop.note}</p>}
+        {stop.note && <NoteText note={stop.note} className="card-text" />}
         {place?.description && <p className="card-text">{place.description}</p>}
         {place?.highlights && place.highlights.length > 0 && (
           <ul className="points">
@@ -377,17 +378,19 @@ function MoveRow({ move, state }: { move: Move; state: State }) {
       <span aria-hidden className="move-icon">
         <Icon size={EM} />
       </span>
-      <p>
-        <span className="sr-only">移動: </span>
-        {move.label ?? name}
-        {!!move.duration && <span className="dur">{formatDuration(move.duration)}</span>}
-        {move.unconfirmed && (
-          <span className="ml-2">
-            <Unconfirmed />
-          </span>
-        )}
-        {move.note && <span className="move-note">{move.note}</span>}
-      </p>
+      <div className="move-body">
+        <p>
+          <span className="sr-only">移動: </span>
+          {move.label ?? name}
+          {!!move.duration && <span className="dur">{formatDuration(move.duration)}</span>}
+          {move.unconfirmed && (
+            <span className="ml-2">
+              <Unconfirmed />
+            </span>
+          )}
+        </p>
+        {move.note && <NoteText note={move.note} className="move-note" />}
+      </div>
     </li>
   );
 }
